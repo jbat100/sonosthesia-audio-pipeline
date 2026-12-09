@@ -25,7 +25,7 @@ permissively licensed code and model weights:
 | Extra | Adds |
 | --- | --- |
 | `separation` | Stem separation with Demucs, when you have no stems of your own |
-| `beats` | Beat and downbeat tracking with Beat This! |
+| `beats` | Beat and downbeat tracking with Beat This! (without it, beats come from librosa and bar lines from accents alone) |
 | `score` | Reading MIDI files of a track |
 | `all` | All of the above |
 
@@ -41,6 +41,8 @@ and `-o` chooses another output file or folder.
 ```
 sonosthesia-audio inspect Track.xas -v        # what the file contains
 sonosthesia-audio export Track.xas            # CSV and JSON, for a look at the data
+sonosthesia-audio audition Track.mp3          # the track with clicks on pulses, beats and bars
+sonosthesia-audio corrections Track.mp3       # draft corrections file from the analysis
 sonosthesia-audio check                       # analysers installed, and their licences
 ```
 
@@ -64,6 +66,22 @@ model (default `htdemucs`, the cheapest).
 
 `--profile fast` runs the signal-level analysis only. `standard` (the
 default) and `full` add the musical layers as they are implemented.
+
+### Musical time, corrections and scores
+
+The `standard` profile finds pulses, beats and bars. Steady tracks get an
+exact tempo grid; tempo and metre changes are followed. What the audio
+cannot tell (7/8 or 7/4, where bar 1 is, how a passage of changing metres
+is counted) comes from a corrections file or from a MIDI file of the track:
+
+```
+sonosthesia-audio analyse Track.mp3 --score Track.mid
+```
+
+The MIDI file does not have to match the recording in tempo, start or
+length: its time signatures guide the bar lines in any case, and its notes
+are written to the file where they can be aligned to the audio. See
+[docs/Corrections.md](docs/Corrections.md).
 
 ### Licence modes
 
@@ -104,8 +122,8 @@ stems = "auto"
 preset = "standard"
 ```
 
-`<Track>.xan.toml` beside a track holds what is specific to it (corrections
-and recipes).
+`<Track>.xan.toml` beside a track holds what is specific to it
+([corrections](docs/Corrections.md) and recipes).
 
 Analysis results are cached per analyser (in `%LOCALAPPDATA%/sonosthesia-audio`
 or `~/.cache/sonosthesia-audio`; `--cache` or `SONOSTHESIA_CACHE` to move
@@ -126,7 +144,15 @@ rewrites the file from the cache after editing recipes or corrections.
   mix also percussiveness, stereo width and balance, roughness and a 24-band
   spectrum.
 - Onsets per stem, and per frequency band for the mix, with strength, level,
-  attack and brightness.
+  attack, brightness and metrical weight.
+- Musical time: pulses, beats and bars with metre and grouping, positions in
+  bars, beats and pulses, tempo and tempo regions, half-time and double-time
+  feel, confidence.
+- From a MIDI file of the track: notes, drum hits, markers and lyrics on the
+  time of the audio.
+
+Not implemented yet: stem activity and drum hits, sections and phrases,
+harmony, mood descriptors.
 
 ## The format
 
@@ -143,6 +169,8 @@ x.normalised("drums.band.sub", 12.5)                 # 0..1 through the stored r
 x.events_in("mix.onsets", 12.0, 13.0, channel="low") # events in a range
 x.window("mix.loudness", 12.5, "2 s", alignment="centred", shape="gaussian")
 x.until_next("drums.onsets", 12.5)                   # seconds to the next event
+x.until_next("bar.bars", 12.5, unit="beat")          # beats to the next bar line
+x.window("mix.loudness", 12.5, "2 bars", alignment="centred")
 ```
 
 Engine readers for version 2 are not written yet.

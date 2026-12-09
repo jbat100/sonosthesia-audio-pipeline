@@ -147,18 +147,10 @@ class XasFile:
         track, comp, values = self._component(name)
         amount, unit = parse_duration(width)
         if unit != "seconds":
-            times = track.times
-            pos = self._position(unit, times)
-            grid_t = np.linspace(0.0, self.duration, max(2, int(self.duration / track.period)))
-            grid_p = self._position(unit, grid_t)
-            def at(p):
-                return np.interp(p, grid_p, grid_t)
-            if alignment == "trailing":
-                amount = times - at(pos - amount)
-            elif alignment == "leading":
-                amount = at(pos + amount) - times
-            else:
-                amount = at(pos + amount / 2) - at(pos - amount / 2)
+            ptrack, _, position = self._component(f"{unit}.position")
+            direction = {"trailing": "back", "centred": "centre", "leading": "forward"}[alignment]
+            amount = ops.span_seconds(position, ptrack.start, ptrack.period, track.times, amount,
+                                      direction)
         series = ops.window_series(values, track.period, amount, alignment, shape, statistic, offset)
         return ops.sample(series, track.start, track.period, t)
 

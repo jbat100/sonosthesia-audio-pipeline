@@ -7,6 +7,8 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
+
 from . import __version__
 from .audio import AUDIO_EXTENSIONS
 
@@ -37,11 +39,25 @@ def _output_path(audio: Path, output, count: int) -> Path:
     return output / (audio.stem + ".xas")
 
 
-def _run(args, cache_only: bool) -> int:
+def _context(args, audio, cache_only: bool = False):
+    """Configuration and analysis (from the cache where possible) of one file."""
     from . import analysers  # noqa: F401  (registers the built-in analysers)
-    from . import bake, config as config_mod
+    from . import config as config_mod
     from .cache import ArtifactCache
-    from .registry import AnalysisError, Context, run_analysers
+    from .registry import Context, run_analysers
+
+    cfg = config_mod.load(
+        audio, profile=args.profile, licence=args.licence, stems=args.stems,
+        model=args.model, start=args.start, duration=args.duration, score=args.score,
+        corrections=args.corrections, recipes=args.recipes, responses=args.responses,
+        cache_only=cache_only, verbose=not args.quiet, project=args.project)
+    ctx = Context(audio, cfg, ArtifactCache(args.cache, enabled=not args.no_cache))
+    return run_analysers(ctx)
+
+
+def _run(args, cache_only: bool) -> int:
+    from . import bake
+    from .registry import AnalysisError
 
     files = _audio_files(args.paths, args.recursive)
     if not files:
@@ -52,14 +68,7 @@ def _run(args, cache_only: bool) -> int:
         started = time.time()
         print(f"{audio.name}")
         try:
-            cfg = config_mod.load(
-                audio, profile=args.profile, licence=args.licence, stems=args.stems,
-                model=args.model, start=args.start, duration=args.duration, score=args.score,
-                corrections=args.corrections, recipes=args.recipes, responses=args.responses,
-                cache_only=cache_only, verbose=not args.quiet, project=args.project)
-            cache = ArtifactCache(args.cache, enabled=not args.no_cache)
-            ctx = Context(audio, cfg, cache)
-            run_analysers(ctx)
+            ctx = _context(args, audio, cache_only)
             out = _output_path(audio, args.output, len(files))
             result = bake.write(ctx, out)
             print(f"  -> {out}  {result['bytes'] / 1024:.0f} KiB, {result['streams']} streams, "
@@ -68,6 +77,90 @@ def _run(args, cache_only: bool) -> int:
             failures += 1
             print(f"  failed: {exc}", file=sys.stderr)
     return 1 if failures else 0
+
+
+def _corrections(args) -> int:
+    """Write the estimated metre map as a draft corrections file to edit."""
+    from . import bake
+    from .config import corrections_path
+
+    for audio in _audio_files(args.paths, args.recursive):
+        target = Path(args.output) if args.output else corrections_path(audio)
+        if target.is_dir():
+            target = target / corrections_path(audio).name
+        if target.exists() and not args.force:
+            print(f"{target} exists; use --force to overwrite", file=sys.stderr)
+            return 1
+        ctx = _context(args, audio)
+        m = bake.metre_of(ctx)
+        lines = [f"# Corrections for {audio.name}. Draft written from the analysis: edit what is",
+                 "# wrong, delete what is right. Bars are numbered from 1.", ""]
+        if m is None:
+            lines += ["# No metre map was found. State the tempo to get one:", "# [tempo]",
+                      "# pulse_bpm = 120", "# first_downbeat = 0.0", ""]
+        else:
+            inside = m.pulses[(m.pulses >= 0) & (m.pulses <= ctx.duration)]
+            bpm = 60.0 / float(np.median(np.diff(inside)))
+            first = float(m.bar_times()[int(np.argmax(m.bar_numbers >= 1))])
+            lines += ["[tempo]",
+                      f"# pulse_bpm = {bpm:.2f}          # pulses per minute, as found",
+                      f"# first_downbeat = {max(first, 0.0):.3f}   # seconds; bar 1 was put here",
+                      "# scale = 0.5               # if the pulse was found at double speed",
+                      "# downbeat_shift = 1        # if bars start one pulse later", ""]
+            # runs of equal bars, from bar 1
+            runs, unit = [], m.unit or 4
+            for b in range(m.bars):
+                number = int(m.bar_numbers[b])
+                if number < 1:
+                    continue
+                num, den = m.signatures[b]
+                text = f"{num}/{den or unit}"
+                if not runs or runs[-1][1] != text:
+                    runs.append((number, text))
+            for number, text in runs:
+                lines += ["[[meter]]", f"from_bar = {number}", f'pattern = "{text}"', ""]
+            lines += ["# [[anchor]]               # pin a bar to a time", "# bar = 33",
+                      "# time = 71.482", ""]
+        target.write_text("\n".join(lines), encoding="utf-8")
+        print(f"wrote {target}")
+    return 0
+
+
+def _audition(args) -> int:
+    """Mix clicks on the pulses, beats and downbeats over the audio, to
+    check a metre map by ear."""
+    import soundfile as sf
+
+    from . import bake
+
+    for audio in _audio_files(args.paths, args.recursive):
+        ctx = _context(args, audio)
+        m = bake.metre_of(ctx)
+        if m is None:
+            print(f"{audio.name}: no metre map", file=sys.stderr)
+            continue
+        sr = ctx.sr
+        y = ctx.audio.copy() * 0.7
+        weights = m.pulse_weights()
+
+        def click(freq, gain):
+            t = np.arange(int(0.03 * sr)) / sr
+            return (gain * np.sin(2 * np.pi * freq * t) * np.exp(-t / 0.006)).astype(np.float32)
+
+        sounds = {1: click(1500, 0.25), 2: click(1500, 0.4), 3: click(2500, 0.7)}
+        for time, weight in zip(m.pulses, weights):
+            i = int(round(time * sr))
+            if 0 <= i < y.shape[1]:
+                snd = sounds[int(weight)]
+                n = min(len(snd), y.shape[1] - i)
+                y[:, i:i + n] += snd[:n]
+        out = Path(args.output) if args.output else audio.with_name(audio.stem + ".audition.wav")
+        if out.is_dir():
+            out = out / (audio.stem + ".audition.wav")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        sf.write(str(out), np.clip(y, -1, 1).T, sr, subtype="PCM_16")
+        print(f"wrote {out}")
+    return 0
 
 
 def _inspect(args) -> int:
@@ -89,6 +182,18 @@ def _inspect(args) -> int:
         stems = d.get("stems", {})
         if stems:
             print(f"  stems {stems.get('mode')} {stems.get('names')}")
+        meta = d.get("metadata", {})
+        if meta.get("metre", {}).get("source", "none") != "none":
+            mt = meta["metre"]
+            print(f"  metre {mt['main']} ({mt['source']})  {mt['tempo']} pulses/min  "
+                  f"{mt['bars']} bars  {mt['regions']} tempo region(s)"
+                  f"{'' if len(mt['metres']) < 2 else '  ' + str(mt['metres'])}")
+        if "alignment" in meta:
+            al = meta["alignment"]
+            print(f"  score alignment: {al['level']}"
+                  + (f"  matched {al['matched']:.0%}  residual {al['residual'] * 1000:.1f} ms"
+                     f"  unaligned spans {al.get('unaligned', [])}" if "matched" in al else
+                     f"  {al.get('reason', '')}"))
         for a in d.get("analysers", []):
             model = f"  model {a['model']}" if a.get("model") else ""
             print(f"  analyser {a['capability']:<12} {a['name']} v{a['version']} [{a['licence']}]{model}")
@@ -225,6 +330,13 @@ def build_parser() -> argparse.ArgumentParser:
     common(sub.add_parser("bake", help="rewrite XAS files from cached analysis "
                                        "(after editing corrections or recipes)"))
 
+    p = sub.add_parser("corrections", help="write the estimated metre map as a draft "
+                                           "<Track>.xan.toml to edit")
+    common(p)
+    p.add_argument("--force", action="store_true", help="overwrite an existing file")
+    common(sub.add_parser("audition", help="write the audio with clicks on pulses, beats "
+                                           "and downbeats, to check the metre by ear"))
+
     p = sub.add_parser("inspect", help="describe XAS files")
     p.add_argument("paths", nargs="+")
     p.add_argument("-v", "--verbose", action="store_true")
@@ -250,6 +362,10 @@ def main(argv=None) -> int:
         return _run(args, cache_only=False)
     if args.command == "bake":
         return _run(args, cache_only=True)
+    if args.command == "corrections":
+        return _corrections(args)
+    if args.command == "audition":
+        return _audition(args)
     if args.command == "inspect":
         return _inspect(args)
     if args.command == "export":

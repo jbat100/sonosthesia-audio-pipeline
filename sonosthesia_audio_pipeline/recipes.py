@@ -44,8 +44,8 @@ def parse_duration(value):
 class Signals:
     """Lookup of facts (and earlier baked signals) for recipe evaluation."""
 
-    def __init__(self, tracks: list, period: float, frames: int, duration: float, metre=None):
-        self.period, self.frames, self.duration, self.metre = period, frames, duration, metre
+    def __init__(self, tracks: list, period: float, frames: int, duration: float):
+        self.period, self.frames, self.duration = period, frames, duration
         self.times = np.arange(frames) * period
         self._continuous, self._events = {}, {}
         for t in tracks:
@@ -80,15 +80,24 @@ class Signals:
 
     def seconds(self, spec, at_times, direction: str = "back") -> np.ndarray:
         """Length in seconds of a duration at each of `at_times`. A musical
-        duration is measured against the metre map before (`back`), after
-        (`forward`) or around (`centre`) each time."""
+        duration is measured on the position signal of its unit, before
+        (`back`), after (`forward`) or around (`centre`) each time."""
         amount, unit = parse_duration(spec)
         at_times = np.asarray(at_times, dtype=np.float64)
         if unit == "seconds":
             return np.full(at_times.shape, amount)
-        if self.metre is None:
-            raise RecipeError(f"duration {spec!r} needs a metre map, which this analysis lacks")
-        return self.metre.span_seconds(unit, at_times, amount, direction)
+        name = f"{unit}.position"
+        if name not in self._continuous:
+            raise RecipeError(f"duration {spec!r} needs {name}, which this analysis lacks")
+        values, start, period, _ = self.continuous(name)
+        return ops.span_seconds(values, start, period, at_times, amount, direction)
+
+    def position(self, unit: str, at_times) -> np.ndarray:
+        name = f"{unit}.position"
+        if name not in self._continuous:
+            raise RecipeError(f"unit {unit!r} needs {name}, which this analysis lacks")
+        values, start, period, _ = self.continuous(name)
+        return ops.sample(values, start, period, at_times)
 
 
 def operation(name):
@@ -176,6 +185,92 @@ def _ratio(recipe, signals: Signals):
     return np.where(np.abs(b) > 1e-9, a / np.where(np.abs(b) > 1e-9, b, 1.0), 0.0), 0.0, signals.period
 
 
+def _strengths(track: EventTrack, recipe: dict) -> np.ndarray:
+    """Per-event scale: 1, or an attribute mapped to 0..1 through
+    `scale_range` (default 0 to 1)."""
+    name = recipe.get("scale_by")
+    if not name:
+        return np.ones(len(track))
+    if name not in track.attributes:
+        raise RecipeError(f"{track.name} has no attribute {name!r}")
+    lo, hi = recipe.get("scale_range", [0.0, 1.0])
+    return np.clip((track.attributes[name].astype(np.float64) - lo) / max(hi - lo, 1e-12), 0.0, 1.0)
+
+
+def _combine(recipe: dict) -> str:
+    combine = {"max": "maximum"}.get(recipe.get("combine", "maximum"), recipe.get("combine", "maximum"))
+    if combine not in ("maximum", "sum"):
+        raise RecipeError(f"{recipe.get('name')}: combine must be maximum or sum")
+    return combine
+
+
+def _curve(recipe: dict, key: str = "curve") -> str:
+    curve = recipe.get(key, recipe.get("curve", "linear"))
+    if curve not in ops.CURVES:
+        raise RecipeError(f"{recipe.get('name')}: unknown curve {curve!r}")
+    return curve
+
+
+@operation("envelope")
+def _envelope(recipe, signals: Signals):
+    """One attack-hold-decay envelope per event."""
+    track = _filter_events(signals.events(recipe["source"]), recipe)
+    at = track.start
+    attack = signals.seconds(recipe.get("attack", 0.0), at, "back")
+    hold = signals.seconds(recipe.get("hold", 0.0), at, "forward")
+    decay = signals.seconds(recipe.get("decay", "200 ms"), at, "forward")
+    lead = recipe.get("lead", 0.0)
+    lead = attack if lead == "attack" else signals.seconds(lead, at, "back")
+    values = ops.envelope_series(signals.times, at, _strengths(track, recipe), attack, hold, decay,
+                                 lead, _curve(recipe, "attack_curve"), _curve(recipe, "decay_curve"),
+                                 _combine(recipe))
+    return values, 0.0, signals.period
+
+
+@operation("approach")
+def _approach(recipe, signals: Signals):
+    """A ramp from 0 to 1 over `length` before each event, then an
+    optional `release` back to 0 after it."""
+    track = _filter_events(signals.events(recipe["source"]), recipe)
+    at = track.start
+    length = signals.seconds(recipe.get("length", "1 bar"), at, "back")
+    release = signals.seconds(recipe.get("release", 0.0), at, "forward")
+    values = ops.envelope_series(signals.times, at, np.ones(len(at)), length, 0.0, release, length,
+                                 _curve(recipe), _curve(recipe, "release_curve"), "maximum")
+    return values, 0.0, signals.period
+
+
+@operation("proximity")
+def _proximity(recipe, signals: Signals):
+    """since_previous, until_next or progress of an event or segment
+    stream, in seconds or in pulses, beats or bars."""
+    track = _filter_events(signals.events(recipe["source"]), recipe)
+    measure = recipe.get("measure", "until_next")
+    unit = recipe.get("unit", "seconds")
+    t = signals.times
+    if measure == "progress":
+        return ops.progress(track.start, track.end, t), 0.0, signals.period
+    if measure not in ("since_previous", "until_next"):
+        raise RecipeError(f"{recipe.get('name')}: unknown measure {measure!r}")
+    fn = ops.since_previous if measure == "since_previous" else ops.until_next
+    d = fn(track.start, t, np.inf)
+    absent = ~np.isfinite(d)
+    if unit in ("seconds", "second", "s"):
+        out = np.where(absent, signals.duration, d)
+    elif unit in MUSICAL:
+        level = MUSICAL[unit]
+        other = t - np.where(absent, 0.0, d) if measure == "since_previous" else t + np.where(absent, 0.0, d)
+        span = np.abs(signals.position(level, other) - signals.position(level, t))
+        whole = float(signals.position(level, np.array([signals.duration]))[0]
+                      - signals.position(level, np.array([0.0]))[0])
+        out = np.where(absent, whole, span)
+    else:
+        raise RecipeError(f"{recipe.get('name')}: unknown unit {unit!r}")
+    if recipe.get("clamp") is not None:
+        out = np.minimum(out, parse_duration(recipe["clamp"])[0])
+    return out, 0.0, signals.period
+
+
 def _evaluate(recipe: dict, signals: Signals):
     op = recipe.get("op")
     if op not in _OPS:
@@ -205,7 +300,7 @@ def evaluate(recipe: dict, signals: Signals) -> ContinuousTrack:
         recipe.get("measure") == "progress" else None
     if recipe.get("range") is not None:
         fixed = [float(recipe["range"][0]), float(recipe["range"][1])]
-    comp = Component(name, recipe.get("unit", ""), recipe.get("codec", "uint16"),
+    comp = Component(name, recipe.get("unit_label", ""), recipe.get("codec", "uint16"),
                      range=fixed, baked=True, recipe={k: v for k, v in recipe.items()},
                      range_from=None if fixed else recipe.get("range_from"))
     return ContinuousTrack(name, period, [comp], values, start, source="baked", analyser="recipes")
@@ -262,7 +357,21 @@ def preset(name: str, stems: Optional[list] = None) -> list:
 
 
 def _musical_preset() -> list:
-    return []
+    """Responses that need the metre map. Skipped for a file without one."""
+    recipes = []
+    for level, source in (("beat", "beat.beats"), ("bar", "bar.bars")):
+        recipes += [
+            {"name": f"baked.{level}.since_previous", "op": "proximity", "source": source,
+             "measure": "since_previous", "unit": "seconds", "unit_label": "s"},
+            {"name": f"baked.{level}.until_next", "op": "proximity", "source": source,
+             "measure": "until_next", "unit": "seconds", "unit_label": "s"},
+            {"name": f"baked.{level}.approach", "op": "approach", "source": source,
+             "length": f"1 {level}", "curve": "ease_in"},
+        ]
+    recipes.append({"name": "baked.bar.arrive", "op": "envelope", "source": "bar.bars",
+                    "attack": "1 beat", "lead": "attack", "decay": "1 beat",
+                    "curve": "ease_in_out"})
+    return recipes
 
 
 def to_toml(recipes: list) -> str:

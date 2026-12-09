@@ -369,6 +369,27 @@ Events per second in a window: the number of records with start in
 `(t - width, t]` (`trailing`), `(t - width/2, t + width/2]` (`centred`) or
 `(t, t + width]` (`leading`), divided by `width`.
 
+### 6.8 Approach
+
+A ramp from 0 to 1 over `length` before each event, with an optional
+`release` back to 0 after it: the envelope of 6.6 with `attack = lead =
+length`, `hold = 0`, `decay = release`, strength 1 and `maximum`.
+
+### 6.9 Musical durations
+
+A duration in pulses, beats or bars is converted to seconds where it is
+applied, with the position signal `p` of that unit (`pulse.position`,
+`beat.position`, `bar.position`; monotonic, sampled linearly). With
+`T(x)` the time at which `p` reaches `x` (linear between frames, clamped to
+the stream), a duration of `d` units at time `t` is:
+
+- before `t` (attack, lead, approach length, trailing window): `t - T(p(t) - d)`
+- after `t` (hold, decay, release, leading window): `T(p(t) + d) - t`
+- around `t` (centred window): `T(p(t) + d/2) - T(p(t) - d/2)`
+
+For envelopes the durations are evaluated at the time of each event. A file
+without position signals does not support musical durations.
+
 ## 7. Baked responses
 
 A file stores facts. Responses (smoothing, envelopes, anticipation ramps) are

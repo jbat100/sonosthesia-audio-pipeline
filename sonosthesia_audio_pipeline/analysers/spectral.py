@@ -83,3 +83,13 @@ def mel_power(ctx, name: str) -> np.ndarray:
 
 def mel_centres(ctx) -> np.ndarray:
     return mel_basis(ctx.sr, ctx.n_fft)[1]
+
+
+def chroma_power(ctx) -> np.ndarray:
+    """Energy per pitch class [12, frames] of the mix, memoised for the run."""
+    key = ("chroma", "mix")
+    if key not in ctx.memo:
+        import librosa
+        basis = librosa.filters.chroma(sr=ctx.sr, n_fft=ctx.n_fft)
+        ctx.memo[key] = basis @ stft_power(ctx.mono, ctx.n_fft, ctx.hop)[:, :ctx.frames]
+    return ctx.memo[key]

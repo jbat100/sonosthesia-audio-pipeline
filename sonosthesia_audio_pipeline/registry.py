@@ -295,9 +295,11 @@ def run_analysers(ctx: Context) -> Context:
             for t in tracks:
                 t.analyser = chosen.name
             ctx.cache.save_tracks(chosen.name, key, tracks)
-        ctx.log(f"  - {capability}: {chosen.name} ({state})")
         ctx.results[capability] = tracks
         ctx.keys[capability] = key
+        if not tracks:                      # the analyser had nothing to work on
+            continue
+        ctx.log(f"  - {capability}: {chosen.name} ({state})")
         ctx.provenance.append({"capability": capability, "name": chosen.name,
                                "version": chosen.version, "licence": chosen.licence,
                                "model": chosen.model, "params": params})

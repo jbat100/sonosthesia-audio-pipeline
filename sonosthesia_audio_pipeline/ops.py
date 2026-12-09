@@ -41,6 +41,33 @@ def sample(values, start, period, t, interpolation="linear", wrap_period=None):
     return v0 + (v1 - v0) * f
 
 
+# --------------------------------------------------------------- positions
+
+def position_time(position, start, period, target):
+    """Time at which a monotonic position signal reaches `target`, clamped
+    to the span of the signal."""
+    position = np.asarray(position, dtype=np.float64)
+    times = start + np.arange(len(position)) * period
+    return np.interp(np.asarray(target, dtype=np.float64), position, times)
+
+
+def span_seconds(position, start, period, t, amount, direction="back"):
+    """Seconds taken by `amount` units of a monotonic position signal
+    (pulses, beats or bars) before each time t (`back`), after it
+    (`forward`) or around it (`centre`). This is how a duration in musical
+    time becomes seconds: it follows the tempo and metre where it is asked."""
+    t = np.asarray(t, dtype=np.float64)
+    pos = sample(np.asarray(position, dtype=np.float64), start, period, t)
+    if direction == "back":
+        return t - position_time(position, start, period, pos - amount)
+    if direction == "forward":
+        return position_time(position, start, period, pos + amount) - t
+    if direction == "centre":
+        return (position_time(position, start, period, pos + amount / 2.0)
+                - position_time(position, start, period, pos - amount / 2.0))
+    raise ValueError(f"unknown direction {direction!r}")
+
+
 # ----------------------------------------------------------------- windows
 
 def window_frames(width, period, alignment):
