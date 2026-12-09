@@ -108,6 +108,30 @@ The key of the track, when you know it. It is then the only key (no local
 keys are looked for), and chords and harmonic tension are read against it.
 The draft shows the key as found and the next best guess.
 
+### `[lyrics]`
+
+```toml
+[lyrics]
+file = "Track-final.lrc"    # a lyrics file with times; default <Track>.lrc
+language = "en"             # for recognition, when it should not be detected
+```
+
+See [Signals](Signals.md#lyrics).
+
+### `[axes]` and `[tags]`
+
+```toml
+[axes]
+intimate_vast = ["a small, dry, intimate room", "a vast, reverberant space"]
+
+[tags]
+genre = ["gabber", "breakcore", "ambient"]
+```
+
+Semantic axes and tag lists for this track, in place of those of the
+project file or the built-in ones ([Signals](Signals.md#semantic-axes-and-tags)).
+`full` profile only.
+
 ### Other entries
 
 `score = "Track.mid"` names a MIDI file, relative to the audio.

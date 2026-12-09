@@ -417,6 +417,95 @@ roughness, each normalised between its 1st and 99th percentile over the
 sounding part of the track, and of `harmony.tension`. The metadata entry
 `director` lists the parts used under `tension`.
 
+## Mood and timbre
+
+Slow signals (one frame per 16 hops) that describe a passage, not a moment.
+Each looks at a window of some seconds around its frame, declared in the
+descriptor, and each is a proxy or a model's reading: useful to steer a
+scene, not a measurement.
+
+Stream `mood.affect`, window 8 s:
+
+| Signal | Range | Meaning |
+| --- | --- | --- |
+| `mood.arousal` | −1–1 | Energy of the passage: 0.4 × loudness (0 at 24 dB under the loud passages of the track, 1 at their level) + 0.25 × onset density (1 at 8 onsets per second) + 0.15 × brightness (centroid from 500 Hz to 4 kHz, logarithmic) + 0.2 × tempo (60 to 180 beats per minute), rescaled to −1–1. −1 in silence. |
+| `mood.valence` | −1–1 | Experimental. Positive against negative: 0.45 × majorness (weighted by harmonic clarity) + 0.25 × consonance (1 − harmonic tension) + 0.15 × brightness + 0.15 × tempo, rescaled to −1–1. Mode and consonance are weak evidence of how music feels; use `harmony.majorness` or `harmony.tension` directly if one of them is what you mean. |
+
+A part that is missing (no metre map: no tempo) is left out and the other
+weights keep their ratios. The metadata entry `mood` lists the parts and
+weights used, and the mean of each signal over the track.
+
+Stream `timbre.position`, window 4 s: a 3-D position in the unit cube. The
+24-band spectrum of each passage, with its level taken out, is reduced to
+the three directions in which the timbre of this track varies most.
+Passages that sound alike sit together, and the position returns to the
+same place when the music does. Each axis is scaled to fill 0–1, with the
+mean of the track in the middle; the axes are different for each track and
+have no names. The metadata entry `timbre` has the share of the variance on
+each axis (`explained`) and its `reach` in dB: `(position − 0.5) × 2 ×
+reach` gives back true distances. Holds its value in silence.
+
+### Semantic axes and tags
+
+In the `full` profile, with the `semantic` extra installed. A text-audio
+model (CLAP) places ten seconds of audio and a line of text in one space.
+
+Stream `mood.axes`, one frame per 2 s, window 10 s: one signal
+`mood.axis.<name>` (−1–1) per axis. An axis is a pair of descriptions; the
+value is `tanh(4 × (similarity to the second − similarity to the first))`.
+The built-in axes are `calm_aggressive`, `dark_bright`, `organic_synthetic`
+and `sparse_dense`. Your own, in `sonosthesia.toml` or in the corrections
+file of a track, replace them:
+
+```toml
+[axes]
+intimate_vast = ["a small, dry, intimate room", "a vast, reverberant space"]
+```
+
+Where the middle of an axis falls depends on the wording, so compare
+passages on an axis and not axes with each other. The metadata entry
+`semantic` has the mean of each axis over the track.
+
+Stream `semantic.position`: as `timbre.position`, from the embeddings of
+the model in place of the spectrum, so that it also follows what is played
+and not only how it sounds.
+
+The metadata entry `semantic` also has `tags`: for each group (`genre`,
+`mood`, `instrument`) the three best of a list of words, with shares that
+sum to 1 over the list. A `[tags]` table replaces a list (`genre =
+["gabber", "breakcore"]`), adds a group, or switches one off (`mood = []`).
+The tags are the guess of a general model.
+
+The embeddings are kept in the cache, so changing axes or tags is quick.
+
+## Lyrics
+
+Event streams `vocals.lines` and `vocals.words`: segments whose label is
+the text. Lines have `index` and `words` (the number of timed words), words
+have `line` and `index` (their place in the line). The metadata entry
+`lyrics` has the `source` and the whole `text`.
+
+From a lyrics file with times, `<Track>.lrc` beside the audio (or the file
+named in the [corrections](Corrections.md) file), in any profile but
+`fast`:
+
+```
+[00:12.00]Silver rivers running
+[00:15.50]<00:15.50>under <00:15.90>the <00:16.10>frozen <00:16.60>city
+```
+
+A line lasts until the next (10 s at most); a time with no text ends the
+line before it. Words are written for lines that time them, as in the
+second line above.
+
+Otherwise, in the `full` profile with the `lyrics` extra installed, from
+speech recognition (Whisper) on a vocal stem (a stem with `voc`, `vox` or
+`sing` in its name). Words are trimmed to where the stem sounds, and words
+placed where it is silent are dropped; a new line starts after the end of a
+sentence, a pause of 0.7 s, or 12 words. Recognition of singing makes
+mistakes, more so with the small default model: treat the result as a
+draft, and prefer a lyrics file when the words matter.
+
 ## Cues
 
 Event stream `cues`: the `[[cue]]` entries of the corrections file, label =

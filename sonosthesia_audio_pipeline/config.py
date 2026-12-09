@@ -54,7 +54,9 @@ def load(audio_path, *, profile=None, licence=None, stems=None, model=None, star
     cfg.score = score or corr_data.get("score") or None
     if cfg.score and not Path(cfg.score).is_absolute():
         cfg.score = str((audio_path.parent / cfg.score))
-    cfg.corrections = {k: v for k, v in corr_data.items() if k not in ("bake", "score")}
+    cfg.corrections = {k: v for k, v in corr_data.items() if k not in ("bake", "score", "axes", "tags")}
+    # semantic axes and tags: those of the track replace those of the project, table by table
+    cfg.semantic = {key: dict(corr_data.get(key) or project_data.get(key) or {}) for key in ("axes", "tags")}
 
     stem_names = None
     listed = []

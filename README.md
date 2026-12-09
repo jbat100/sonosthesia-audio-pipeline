@@ -27,6 +27,8 @@ permissively licensed code and model weights:
 | `separation` | Stem separation with Demucs, when you have no stems of your own |
 | `beats` | Beat and downbeat tracking with Beat This! (without it, beats come from librosa and bar lines from accents alone) |
 | `score` | Reading MIDI files of a track |
+| `semantic` | Semantic axes and tags with CLAP (`--profile full`; the model, about 600 MB, is downloaded on first use) |
+| `lyrics` | Words of a vocal stem with Whisper (`--profile full`; the default model, `whisper-small`, is about 1 GB, downloaded on first use) |
 | `all` | All of the above |
 
 ## Use
@@ -66,7 +68,9 @@ model (default `htdemucs`, the cheapest).
 ### Profiles
 
 `--profile fast` runs the signal-level analysis only. `standard` (the
-default) and `full` add the musical layers as they are implemented.
+default) adds the musical layers: time, drums, pitch, structure, harmony,
+mood. `full` adds what needs a large model: semantic axes and tags, and
+recognition of lyrics.
 
 ### Musical time, corrections and scores
 
@@ -123,6 +127,12 @@ stems = "auto"
 preset = "standard"
 ```
 
+`[axes]` and `[tags]` tables define semantic axes and tag lists
+([docs/Signals.md](docs/Signals.md#semantic-axes-and-tags)), and
+`[options."<analyser>"]` sets the options of an analyser, for instance
+`checkpoint = "openai/whisper-large-v3-turbo"` under
+`[options."lyrics.words"]`.
+
 `<Track>.xan.toml` beside a track holds what is specific to it
 ([corrections](docs/Corrections.md) and recipes).
 
@@ -161,8 +171,11 @@ rewrites the file from the cache after editing recipes or corrections.
 - Harmony: chroma, key of the track and local keys, chords (major and minor
   triads) with their bass note, position on the circle of fifths, clarity,
   majorness, harmonic tension and harmonic rhythm.
-
-Not implemented yet: mood descriptors.
+- Mood and timbre: arousal and valence proxies, a 3-D timbre position; with
+  the `full` profile, semantic axes from pairs of descriptions of your own,
+  tags, and a 3-D semantic position.
+- Lyrics: lines and words from a lyrics file with times, or recognised on a
+  vocal stem with the `full` profile.
 
 ## The format
 
@@ -192,6 +205,11 @@ python -m venv .venv
 .venv/bin/pip install -e ".[all]"        # .venv\Scripts\pip on Windows
 .venv/bin/python -m unittest discover -s tests
 ```
+
+Tests that need a model (Beat This!, CLAP, Whisper) are skipped when its
+package is missing; those for CLAP and Whisper (`whisper-tiny`) also when
+the model is not yet in the local Hugging Face cache, so that running the
+tests never downloads them.
 
 Analysers are classes registered under a capability (`registry.py`,
 `analysers/`). A third-party package can add one through the entry-point

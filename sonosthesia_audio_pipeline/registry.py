@@ -34,6 +34,7 @@ class Config:
     recipes: list = field(default_factory=list)
     preferences: dict = field(default_factory=dict)   # capability -> [analyser names]
     options: dict = field(default_factory=dict)       # analyser name -> {param: value}
+    semantic: dict = field(default_factory=dict)      # "axes": {name: [text, text]}, "tags": {group: [tag]}
     cache_only: bool = False
     verbose: bool = True
 

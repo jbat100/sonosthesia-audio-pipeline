@@ -210,6 +210,18 @@ def _inspect(args) -> int:
             hm = meta["harmony"]
             print(f"  harmony {hm['key']} ({hm['source']}, or {hm['alternative']})  "
                   f"{hm['chords']} chord(s)  clarity {hm['clarity']:.2f}  tuning {hm['tuning']:+.2f}")
+        if "mood" in meta:
+            md = meta["mood"]
+            print(f"  mood arousal {md['arousal']:+.2f}"
+                  + (f"  valence {md['valence']:+.2f}" if "valence" in md else ""))
+        if "semantic" in meta:
+            sm = meta["semantic"]
+            print("  semantic " + "  ".join(f"{k} {v['mean']:+.2f}" for k, v in sm["axes"].items()))
+            for group, best in sm["tags"].items():
+                print(f"    {group}: " + ", ".join(f"{tag} {share:.0%}" for tag, share in best))
+        if "lyrics" in meta:
+            ly = meta["lyrics"]
+            print(f"  lyrics {ly['lines']} line(s), {ly['words']} timed word(s) ({ly['source']})")
         if "alignment" in meta:
             al = meta["alignment"]
             print(f"  score alignment: {al['level']}"

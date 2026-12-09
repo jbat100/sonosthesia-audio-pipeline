@@ -32,8 +32,10 @@ dependencies = [
 separation = ["demucs"]
 beats = ["beat-this", "torch", "torchaudio", "einops", "rotary-embedding-torch", "soxr"]
 score = ["mido"]
+semantic = ["transformers", "torch"]
+lyrics = ["transformers", "torch"]
 all = ["demucs", "beat-this", "torch", "torchaudio", "einops", "rotary-embedding-torch",
-       "soxr", "mido"]
+       "soxr", "mido", "transformers"]
 
 [tool.setuptools]
 packages = ["sonosthesia_audio_pipeline", "sonosthesia_audio_pipeline.analysers"]
