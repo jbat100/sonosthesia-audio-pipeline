@@ -4,36 +4,39 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sonosthesia_audio_pipeline"
-version = "2.2.0"
+version = "3.0.0.dev0"
 authors = [
   { name="Sonosthesia", email="jonathan@sonosthesia.com" },
 ]
-description = "Sonosthesia tools for baking audio analysis data"
+description = "Musical analysis of audio baked to XAS files for real-time control"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 classifiers = [
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Operating System :: OS Independent",
 ]
 dependencies = [
-  "matplotlib",
+  "numpy",
   "scipy",
   "librosa",
-  "numpy",
-  "msgpack",
-  "demucs",
-  "termcolor",
-  "colorama",
-  "jsonschema"
+  "soundfile",
 ]
 
+[project.optional-dependencies]
+# Every extra below installs permissively licensed code and weights only.
+separation = ["demucs"]
+beats = ["beat-this", "torch", "torchaudio", "einops", "rotary-embedding-torch", "soxr"]
+score = ["mido"]
+all = ["demucs", "beat-this", "torch", "torchaudio", "einops", "rotary-embedding-torch",
+       "soxr", "mido"]
+
 [tool.setuptools]
-packages = ["sonosthesia_audio_pipeline"]
+packages = ["sonosthesia_audio_pipeline", "sonosthesia_audio_pipeline.analysers"]
 
 [project.scripts]
 sonosthesia-audio = "sonosthesia_audio_pipeline.__main__:main"
