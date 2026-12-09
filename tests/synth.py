@@ -17,6 +17,10 @@ def burst(kind: str, sr: int, rng, length: float = 0.12) -> np.ndarray:
         from scipy import signal
         sos = signal.butter(4, 6000, "highpass", fs=sr, output="sos")
         y = signal.sosfilt(sos, rng.standard_normal(n)) * np.exp(-t / 0.008) * 0.8
+    elif kind == "crash":
+        from scipy import signal
+        sos = signal.butter(4, 5000, "highpass", fs=sr, output="sos")
+        y = signal.sosfilt(sos, rng.standard_normal(n)) * np.exp(-t / 0.15) * 0.8
     elif kind == "tone":
         y = np.sin(2 * np.pi * 880 * t) * np.exp(-t / 0.04) * np.minimum(t / 0.002, 1.0)
     else:
@@ -161,3 +165,87 @@ def write_midi(path, signatures, quarter_bpm: float, ticks_per_beat: int = 480,
             track.append(mido.Message(kind, channel=9, note=note, velocity=vel, time=t - at))
             at = t
     mid.save(str(path))
+
+
+# ------------------------------------------------------------------- stems
+
+def tone(freq: float, length: float, sr: int, amplitude: float, harmonic: float = 0.3) -> np.ndarray:
+    n = int(length * sr)
+    t = np.arange(n) / sr
+    y = np.sin(2 * np.pi * freq * t) + harmonic * np.sin(2 * np.pi * 2 * freq * t)
+    fade = np.minimum(1.0, t / 0.005) * np.minimum(1.0, (n - np.arange(n)) / (0.02 * sr))
+    return (amplitude * y * fade).astype(np.float32)
+
+
+def midi_hz(note: float) -> float:
+    return 440.0 * 2 ** ((note - 69) / 12)
+
+
+def band(bars: int = 20, pulse: float = 0.5, sr: int = 44100, lead_in: float = 0.5,
+         tail: float = 1.0, seed: int = 7, fill_bar=None, bass_from: int = 4,
+         melody_bars=(8, 16), double_from=None):
+    """Stems of a groove in 4/4 with ground truth: (stems, truth).
+
+    drums: kick on the bar line and half a pulse before the fourth pulse,
+    snare on pulses 2 and 4, hat on every other half pulse, a crash on the bar line. In `fill_bar` the second half is sixteenth-note snares. From
+    bar `double_from` the kick is on every pulse and the snare between them.
+    bass: a note every two pulses from bar `bass_from`.
+    melody: a note per pulse during `melody_bars` (first, bar after last)."""
+    rng = np.random.default_rng(seed)
+    n = int((lead_in + bars * 4 * pulse + tail) * sr)
+    stems = {k: (0.0002 * rng.standard_normal(n)).astype(np.float32) for k in ("drums", "bass", "melody")}
+    truth = {"kick": [], "snare": [], "hat": [], "cymbal": [], "bass": [], "melody": [],
+             "bars": lead_in + 4 * pulse * np.arange(bars + 1)}
+    for bar in range(bars):
+        t0 = lead_in + bar * 4 * pulse
+        double = double_from is not None and bar >= double_from
+        for half in range(8):
+            at = t0 + half * pulse / 2
+            kick = half % 2 == 0 if double else half in (0, 5)
+            snare = half % 2 == 1 if double else half in (2, 6)
+            if bar == fill_bar and half >= 4:
+                kick, snare = False, True
+            if kick:
+                place(stems["drums"], burst("kick", sr, rng), at, sr, 0.9)
+                truth["kick"].append(at)
+            if snare:
+                place(stems["drums"], burst("snare", sr, rng), at, sr, 0.6)
+                truth["snare"].append(at)
+            elif half:
+                truth["hat"].append(at)
+            if half:
+                place(stems["drums"], burst("hat", sr, rng), at, sr, 0.25)
+        place(stems["drums"], burst("crash", sr, rng, 0.6), t0, sr, 0.3)
+        truth["cymbal"].append(t0)
+        if bar == fill_bar:
+            for quarter in range(4):
+                at = t0 + 2 * pulse + (quarter + 0.5) * pulse / 2
+                place(stems["drums"], burst("snare", sr, rng), at, sr, 0.5)
+                truth["snare"].append(at)
+            truth["fill"] = (t0 + 2 * pulse, t0 + 4 * pulse)
+        if bar >= bass_from:
+            for k in range(2):
+                note = [40, 43, 45, 38][(2 * bar + k) % 4]
+                at, length = t0 + 2 * k * pulse, 2 * pulse - 0.08
+                place(stems["bass"], tone(midi_hz(note), length, sr, 0.3), at, sr)
+                truth["bass"].append((at, length, note))
+        if melody_bars and melody_bars[0] <= bar < melody_bars[1]:
+            for k in range(4):
+                note = [64, 67, 69, 72, 71, 67, 64, 62][(4 * bar + k) % 8]
+                at, length = t0 + k * pulse, pulse - 0.1
+                place(stems["melody"], tone(midi_hz(note), length, sr, 0.2, 0.2), at, sr)
+                truth["melody"].append((at, length, note))
+    for key in ("kick", "snare", "hat", "cymbal"):
+        truth[key] = np.array(sorted(truth[key]))
+    return {k: np.clip(v, -1, 1) for k, v in stems.items()}, truth
+
+
+def write_band(folder, name: str, stems: dict, sr: int = 44100):
+    """The mix as `<name>.wav` and each stem as `<name> STEMS <STEM>.wav`.
+    Returns the path of the mix."""
+    from pathlib import Path
+    folder = Path(folder)
+    write(folder / f"{name}.wav", np.clip(sum(stems.values()), -1, 1), sr)
+    for stem, y in stems.items():
+        write(folder / f"{name} STEMS {stem.upper()}.wav", y, sr)
+    return folder / f"{name}.wav"

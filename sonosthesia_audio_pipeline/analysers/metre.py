@@ -398,7 +398,7 @@ def _accents(ctx, pulses, inside) -> np.ndarray:
 
 class Metre(Analyser):
     name = "metre.grid"
-    version = "2"
+    version = "5"
     provides = "metre"
     requires = ("beats", "onsets")
     uses_stems = True
@@ -711,27 +711,6 @@ def build_tracks(ctx, m: mm.MetreMap) -> list:
             attrs["rigid"].append(1.0 if r["rigid"] else 0.0)
     tracks.append(EventTrack("tempo.regions", rs, rd, attributes=attrs, semantics=SEGMENT,
                              source=m.source, live="no"))
-
-    # feel: where the tracker heard half or double time against the pulse
-    names = {0.25: "quarter-time", 0.5: "half-time", 1.0: "normal", 2.0: "double-time",
-             4.0: "quadruple-time"}
-    spans, at = [], 0.0
-    for a, z, ratio in sorted(m.levels):
-        a, z = max(a, at), min(z, duration)
-        if z - a < 1.0 or ratio not in names:
-            continue
-        if a > at:
-            spans.append((at, a, 1.0))
-        spans.append((a, z, float(ratio)))
-        at = z
-    if at < duration:
-        spans.append((at, duration, 1.0))
-    feel_labels = ["normal", "half-time", "double-time", "quarter-time", "quadruple-time"]
-    tracks.append(EventTrack(
-        "beat.feel", [a for a, _, _ in spans], [z - a for a, z, _ in spans],
-        label=[feel_labels.index(names[r]) for _, _, r in spans],
-        attributes={"ratio": [r for _, _, r in spans]}, labels=feel_labels, semantics=SEGMENT,
-        source=m.source, live="no"))
 
     # whole-track facts
     inside_bars = [b for b in range(m.bars) if bar_t[b] < duration and bar_t[b + 1] > 0]

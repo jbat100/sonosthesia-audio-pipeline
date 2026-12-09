@@ -353,6 +353,10 @@ def preset(name: str, stems: Optional[list] = None) -> list:
                "alignment": "centred"}},
     ]
     recipes += _musical_preset()
+    for kind, decay in (("kick", "150 ms"), ("snare", "200 ms")):
+        recipes.append({"name": f"baked.drums.{kind}", "op": "envelope", "source": "drums.hits",
+                        "label": kind, "decay": decay, "decay_curve": "exponential",
+                        "scale_by": "velocity"})
     return recipes
 
 

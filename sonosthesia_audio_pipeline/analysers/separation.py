@@ -122,3 +122,21 @@ def _separate(ctx) -> dict:
             y = librosa.resample(y, orig_sr=sep.samplerate, target_sr=ctx.sr)
         stems[name] = _fit(y, ctx.samples)
     return stems
+
+
+ROLES = (("drums", ("drum", "perc", "kit")), ("bass", ("bass",)),
+         ("melody", ("voc", "vox", "melod", "lead", "sing")))
+
+
+def role(name: str) -> str:
+    """What a stem is, from its name: drums, bass, melody or other."""
+    low = name.lower()
+    for found, keys in ROLES:
+        if any(k in low for k in keys):
+            return found
+    return "other"
+
+
+def with_role(ctx, wanted: str) -> list:
+    """Names of the stems with a role."""
+    return [n for n in stem_names(ctx) if role(n) == wanted]

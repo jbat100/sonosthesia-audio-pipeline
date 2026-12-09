@@ -131,18 +131,150 @@ Stream `metre.tempo`, one frame per 16 hops:
 | `beat.beats` | point events with duration | | `index` in the bar (0 first), `pulses` in the beat, `bar` number, `weight` (3 on a bar line, else 2), `confidence` |
 | `pulse.pulses` | point events with duration | | `index` in the bar, `weight` (3, 2 or 1), `confidence` |
 | `tempo.regions` | segments | | `tempo` (pulses per minute), `residual` (seconds, spread of the onsets around the grid), `rigid` (1 for an exact grid) |
-| `beat.feel` | segments | `normal`, `half-time`, `double-time`, `quarter-time`, `quadruple-time` | `ratio` of the felt tempo to the pulse |
+| `beat.feel` | segments | `normal`, `half-time`, `double-time` | `ratio` of the felt tempo to the pulse |
 
 The first and last bars are cut at the ends of the file; `length` is the full
 length of the bar.
 
-`beat.feel` records where the beat tracker followed the music at half or
-double the pulse of the rest of the track. The pulse itself stays at one
-level throughout.
+`beat.feel` says how the pulse is felt, while the pulse itself stays at one
+level throughout. With drum hits it is read from the snare, bar by bar:
+`normal` with the snare on the second and fourth quarter of the bar,
+`half-time` with one snare in the middle, `double-time` with a snare between
+every two pulses. Bars that do not say (no snare, or a bar that does not
+divide in four) keep the feel before them. Without drum hits it records
+where the beat tracker followed the music at half or double the pulse
+(then also `quarter-time` and `quadruple-time`).
 
 Descriptor metadata `metre`: `source`, `tempo` (median pulses per minute),
 `main` (the most common metre), `metres` (bars of each metre), `bars`,
 `unit`, `rigid` (one exact grid throughout), `regions`, `scoreEdits`.
+
+## Stems and layers
+
+Needs stems (supplied or separated). Stream `layers.activity`, one frame per
+hop:
+
+| Signal | Meaning | Live |
+| --- | --- | --- |
+| `<stem>.active` | 1 while the stem sounds, else 0. The stem sounds when its loudness is within 30 dB of its own loud passages (95th percentile) and above −55 LUFS, with 6 dB of hysteresis. Gaps shorter than two pulses (0.5 to 2 s) are bridged, so a drum stem is active through a groove and not only on each hit. | latency |
+| `layers.count` | Number of stems present. | no |
+
+*Present* is the arrangement view of *active*: a stem that rests for less
+than two bars has not left, and one that sounds for less than a bar has not
+arrived.
+
+Event stream `layers.changes`: a point event where a stem becomes present or
+stops being present. Channel = the stem, label = `in` or `out`.
+
+| Attribute | Meaning |
+| --- | --- |
+| `count` | Stems present after the change. |
+| `gap` | For `in`: seconds the stem was absent before. For `out`: seconds until it returns (or to the end). |
+
+A stem that is present from the first frame has no `in` event.
+
+Descriptor metadata `layers`: share of the track in which each stem is
+present.
+
+## Drums
+
+Needs a drum stem: a stem whose name contains `drum`, `perc` or `kit`. On a
+full mix the method is not reliable enough to be offered (the bass and other
+instruments rise in the same bands), so a file made without stems has no
+drum streams.
+
+### Hits
+
+Event stream `drums.hits`, point events, label = class:
+
+| Class | Found as |
+| --- | --- |
+| `kick` | A rise below 110 Hz that reaches the level of the kicks of the track. |
+| `snare` | Noise at 1.5–6 kHz that lasts at least 45 ms, over a body at 150–400 Hz. |
+| `hat` | A rise above 7 kHz without snare noise. |
+| `cymbal` | The same, ringing for more than 0.3 s. |
+| `tom` | Body without sub or noise. |
+
+A kick and a hat struck together give two events at one time. A hat under a
+snare is not reported.
+
+| Attribute | Meaning |
+| --- | --- |
+| `velocity` | 0–1 from the level the stroke reaches in its band: 1 at the level of the loud strokes of its class in the track (90th percentile), 0.5 at 15 dB below. |
+| `weight`, `pulse` | Metrical weight and position in the bar, as for onsets. |
+
+Levels are relative to the track, so the classes follow the kit and the mix.
+Kick and snare are dependable on a clean drum stem; hats close to a ringing
+cymbal are missed; toms and cymbals are approximate. With an aligned score
+that has a drum part, the hits come from the score instead (source
+`score-aligned`).
+
+### Rates and blast beats
+
+Stream `drums.rates`, one frame per hop:
+
+| Signal | Unit | Meaning |
+| --- | --- | --- |
+| `drums.kick.rate` | per second | The inverse of the interval between the neighbouring kicks, with no window: it changes at each kick. 0 across intervals longer than 2 s. |
+| `drums.snare.rate` | per second | The same for the snare. |
+
+Segment stream `drums.blast`: passages of at least a second in which kick and
+snare both run faster than 5 per second. Attribute `rate` (hits per second,
+kick and snare together).
+
+### Patterns and fills
+
+Need drum hits and a metre map. Each bar is laid on a grid of four cells per
+pulse (two when the pulse is faster than 200 per minute), with a row each for
+kick, snare, hat or cymbal, and tom.
+
+| Stream | Kind | Label | Attributes |
+| --- | --- | --- | --- |
+| `drums.patterns` | segments | The pattern: `A`, `B`, … in order of first appearance, `none` for bars without drums. A loop of several bars is named by its bars: `AB`, `CCCD`. | `bars` (length of the segment), `period` (bars in one repeat: 1, 2 or 4), `density`, `syncopation` |
+| `drums.fills` | segments | | `strength` (0–1, how far the bar is from the pattern), `bar` (number) |
+
+Two bars have the same pattern when the cosine similarity of their grids is
+at least 0.8 (hats count a quarter). A fill is a single bar that leaves an
+established pattern with at least two more snare or tom strokes, and does
+not come back within four bars; the segment runs from the pulse where the bar
+departs to the bar line. A fill does not end the pattern segment around it.
+
+Stream `drums.rhythm`, one frame per 16 hops, constant over each bar:
+
+| Signal | Meaning |
+| --- | --- |
+| `drums.density` | 0–1: share of the cells of the bar in which a drum is struck. |
+| `drums.syncopation` | 0–1: share of the kick, snare and tom strokes (by velocity) that fall on a weak position with nothing on the stronger position that follows. |
+
+## Pitch and notes
+
+For the bass stem (name contains `bass`) and a monophonic lead stem (name
+contains `voc`, `vox`, `melod`, `lead` or `sing`). Pitch is tracked with
+probabilistic YIN: 30–400 Hz for the bass, 80–1600 Hz for the lead, in steps
+of 20 cents.
+
+Stream `<stem>.pitch`, one frame per hop:
+
+| Signal | Unit | Meaning |
+| --- | --- | --- |
+| `<stem>.pitch` | MIDI note | Pitch (69 = A 440 Hz), with fractions. Holds its last value while the stem is unvoiced, so it can be followed without jumps to zero. |
+| `<stem>.voicing` | 0–1 | Probability that the frame is pitched; 0 where the stem is silent. |
+
+Event stream `<stem>.notes`, events with duration. A note ends where the
+voice stops, where the pitch settles on another semitone for 45 ms, or where
+the stem is struck again (an onset of strength 0.3 or more). Notes shorter
+than 55 ms are dropped.
+
+| Attribute | Meaning |
+| --- | --- |
+| `pitch` | MIDI note, rounded to the semitone. |
+| `velocity` | 0–1 from the loudest frame of the note, over the 30 dB below the loud passages of the stem. |
+| `confidence` | Mean voicing probability. |
+| `weight`, `pulse` | Metrical weight and position in the bar of the note start. |
+
+A chordal stem (`other`, `instruments`) has no notes yet. On a stem that is
+not monophonic the tracker follows the strongest voice and the notes are a
+texture, not a transcription.
 
 ## Score
 

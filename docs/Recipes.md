@@ -150,8 +150,10 @@ mean of loudness.
 | `baked.beat.until_next`, `baked.bar.until_next` | seconds to the next one |
 | `baked.beat.approach`, `baked.bar.approach` | ramp over one beat or one bar that arrives on the next, `ease_in` |
 | `baked.bar.arrive` | envelope that peaks on each bar line: one beat up, one beat down |
+| `baked.drums.kick` | envelope on each kick, scaled by velocity, exponential decay over 150 ms |
+| `baked.drums.snare` | the same on each snare, 200 ms |
 
-The last four rows need a metre map and are skipped for a file without one
-(`--profile fast`).
+The beat and bar rows need a metre map (not `--profile fast`), the drum rows
+a drum stem. Recipes whose source is missing are skipped.
 
 Stem loudness responses share the range of the mix response, so they compare.

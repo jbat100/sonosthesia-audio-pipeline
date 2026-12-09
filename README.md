@@ -58,7 +58,8 @@ Track STEMS BASS.mp3
 ```
 
 (any names; the Demucs folder layout `Track/<model>/Track_<stem>.wav` is also
-recognised). Otherwise the track is separated with Demucs if it is
+recognised). Drum, bass and lead analysis go by the stem name: a name with
+`drum`, `bass`, or `voc`, `melod` or `lead` in it. Otherwise the track is separated with Demucs if it is
 installed. `--stems none` analyses the mix only; `--model` selects the Demucs
 model (default `htdemucs`, the cheapest).
 
@@ -150,9 +151,12 @@ rewrites the file from the cache after editing recipes or corrections.
   feel, confidence.
 - From a MIDI file of the track: notes, drum hits, markers and lyrics on the
   time of the audio.
+- With stems: which stems are playing and where they enter and leave; drum
+  hits by class, kick and snare rate, blast beats, bar patterns, fills,
+  density, syncopation and feel; pitch and notes of the bass and of a lead
+  or vocal stem.
 
-Not implemented yet: stem activity and drum hits, sections and phrases,
-harmony, mood descriptors.
+Not implemented yet: sections and phrases, harmony, mood descriptors.
 
 ## The format
 
