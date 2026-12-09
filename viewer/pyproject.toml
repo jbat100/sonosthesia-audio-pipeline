@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sonosthesia_audio_viewer"
+version = "0.1.0"
+authors = [
+  { name="Sonosthesia", email="jonathan@sonosthesia.com" },
+]
+description = "Desktop viewer for XAS files: the analysis drawn against the audio, with playback"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+classifiers = [
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+  "sonosthesia_audio_pipeline>=3.0.0.dev0",
+  "PySide6-Essentials",
+  "pyqtgraph",
+  "sounddevice",
+  "numpy",
+]
+
+[tool.setuptools]
+packages = ["sonosthesia_audio_viewer", "sonosthesia_audio_viewer.ui"]
+
+[project.scripts]
+sonosthesia-audio-view = "sonosthesia_audio_viewer.__main__:main"
+
+[project.urls]
+"Homepage" = "https://github.com/jbat100/sonosthesia-audio-pipeline"
+"Source" = "https://github.com/jbat100/sonosthesia-audio-pipeline"
+"Issues" = "https://github.com/jbat100/sonosthesia-audio-pipeline/issues"

@@ -1,8 +1,22 @@
 # Sonosthesia Audio Pipeline: Phase 2, XAS Viewer
 
-Status: plan, written 2026-12-09 and revised the same day with the
-decisions in [section 14](#14-decisions). Nothing in it is implemented,
-and implementation waits for a go-ahead.
+Status: implemented on 2026-12-09, milestones M0 to M6, as version 0.1.0
+of the viewer. The plan was written and revised the same day, with the
+decisions in [section 14](#14-decisions). The viewer as built is
+described in [Viewer.md](Viewer.md); the state of each milestone and
+what was measured are in [section 13.1](#131-state-and-measurements).
+
+**Still to do, none of it code:**
+
+- The check of the clock **by ear** on a click track
+  ([section 12](#12-testing)), at 44.1 and 48 kHz, on the laptop's
+  output and on one external device. The engine was run on real devices
+  and measured, but nobody has listened to it.
+- A look at the spectrogram on a real display at 36 and at 24 rows per
+  octave ([section 16](#16-open-points), point 2). 36 was kept on its
+  timing alone.
+- The trusted publisher entry on PyPI, and the first `viewer-v*` tag
+  after a pipeline 3.x release ([section 4.1](#41-publishing)).
 
 Phase 1 ([Phase1.md](Phase1.md)) produced the analysis pipeline and XAS
 version 2. This phase adds a second tool: a desktop viewer that loads an
@@ -73,7 +87,9 @@ is published to PyPI on its own tag, apart from the pipeline.
 - Nothing under `sonosthesia_audio_pipeline/` or `schemas/` changes, and
   the root `pyproject.toml` gains no dependency and no entry point. The
   one edit outside `viewer/` and `docs/` is the tag rule of the
-  pipeline's publish workflow (section 4.1), made on 2026-12-09.
+  pipeline's publish workflow (section 4.1), made on 2026-12-09. The
+  implementation added to that the viewer's publish workflow, and the
+  viewer's entries in the root README and in `AGENTS.md`.
 - The viewer only reads. It writes no `.xas`, corrections or recipe
   file, and never runs an analyser.
 - Where the viewer needs something the pipeline does not offer, the need
@@ -133,15 +149,20 @@ viewer/
     __main__.py                   command line, starts the application
     document.py                   a loaded track: audio, XAS, checks
     pairing.py                    finding the audio for an XAS file and the reverse
+    summary.py                    the file summary, worded as `inspect`
     pyramid.py                    min and max levels of the waveform
     spectrogram.py                constant-Q spectrogram of the mix
     layout.py                     pages as data; which lane draws which stream
+    musicaltime.py                bar, beat and pulse at a time; the Now panel
     engine.py                     audio callback, seek, scrub
     clock.py                      the audible position, from the callback's timing
     watcher.py                    reload on change
     ui/                           window, transport, navigator, pages, lanes, panels
   tests/
 ```
+
+`summary.py` and `musicaltime.py` were added during implementation, to
+keep what can be tested without Qt out of `ui/`.
 
 - **Names** (decision 6): folder `viewer/`, package
   `sonosthesia_audio_viewer`, command `sonosthesia-audio-view`, PyPI
@@ -165,7 +186,7 @@ sonosthesia-audio-view Track.mp3 Other.xas    # an explicit pair
 sonosthesia-audio-view                        # empty window; open or drop a file
 ```
 
-Options: `--device` (output device), `--no-watch`.
+Options: `--device` (output device), `--list-devices`, `--no-watch`.
 
 ### 4.1 Publishing
 
@@ -175,7 +196,7 @@ Each package is published by its own workflow, on its own tag
 | Package | Tag | Workflow | Version read from |
 | --- | --- | --- | --- |
 | Pipeline | `pipeline-v<version>` | `.github/workflows/publish.yml` | `pyproject.toml` |
-| Viewer | `viewer-v<version>` | `.github/workflows/publish-viewer.yml` (to write) | `viewer/pyproject.toml` |
+| Viewer | `viewer-v<version>` | `.github/workflows/publish-viewer.yml` | `viewer/pyproject.toml` |
 
 - **Pipeline tags changed from `v*` to `pipeline-v*`** on 2026-12-09, in
   `publish.yml` on `dev`: the pattern that starts the workflow and the
@@ -197,8 +218,8 @@ Each package is published by its own workflow, on its own tag
   3.x. The first `viewer-v*` tag therefore comes after the first 3.x
   release of the pipeline (a pre-release is enough). Until then the
   viewer installs from a clone only.
-- The viewer workflow is written in the last milestone (section 13), not
-  before there is something worth publishing.
+- The viewer workflow was written with the last milestone (section 13).
+  It has not run: its first run is the first `viewer-v*` tag.
 
 ## 5. Loading a track
 
@@ -207,6 +228,11 @@ which is where `analyse` writes by default. Given the XAS file, the
 audio is the file named in the descriptor (`source.file`), looked for
 beside the XAS file. When neither is found, the window asks for the
 missing one.
+
+As built: when the named audio is not there, an audio file with the stem
+of the XAS file is taken. The window does not open a dialog for a
+missing side: it shows the side it has, with a banner that says what was
+looked for, and a file opened or dropped afterwards completes the track.
 
 **Time base.** The descriptor records which part of the audio was
 analysed (`source.start`, `source.duration`). The viewer decodes that
@@ -223,6 +249,7 @@ the file from loading.
 | Decoded sample rate equals `sampleRate` | The analysis used another sample rate; the file is shown but times cannot be trusted |
 | Decoded length equals `durationTicks` | The audio decodes to a different length here than where it was analysed |
 | Magic and major version | Not an XAS version 2 file (the reader's own error, shown as it is) |
+| Checksums of the chunks (added in M0, decision 13) | The file is damaged |
 
 **Order of work**, in a worker thread so the window stays responsive:
 
@@ -353,6 +380,9 @@ own height and the picture can sit under the piano roll.
   per load, in the worker thread. The first call in the process took 9 s,
   which is probably librosa warming up and was not looked into; M0
   times it on a real track.
+- **Measured in M0** on a real track (section 13.1): 0.45 to 0.67 s per
+  minute, and the slow first call is the import of the libraries, not
+  the transform.
 
 ## 8. Pages
 
@@ -465,7 +495,7 @@ largest event streams.
 
 | Target | How |
 | --- | --- |
-| Playhead at display rate over a page of ten lanes | Only the line moves; curves are not rebuilt. If repainting the curves under it costs too much, a single line on a transparent layer over the page replaces the line per lane (decided by the spike, M0) |
+| Playhead at display rate over a page of ten lanes | Only the line moves; curves are not rebuilt. If repainting the curves under it costs too much, a single line on a transparent layer over the page replaces the line per lane (decided by the spike, M0). As built: a line per lane, over curves that keep their pixels (decision 11) |
 | Zoom and pan without visible delay | pyqtgraph's downsampling and clip-to-view on curves; the waveform from min and max levels, one level per factor of 4; events of a row as one path, not an item each; labels only where they fit |
 | First picture within a second of opening | The XAS side is shown before the audio is decoded |
 | No work for what is not on view | Only the lanes of the current page are built and updated |
@@ -496,6 +526,10 @@ as the playhead crosses its onset marker, at 44.1 and at 48 kHz, on the
 laptop's output and on one external device. This is the test of the
 clock; it is recorded with the milestone that delivers playback.
 
+**Not done.** The implementation could not listen. What was done in its
+place is in section 13.1; `click_track` in `viewer/tests/fixtures.py`
+writes the track for the check.
+
 ## 13. Milestones
 
 Each ends with something that runs.
@@ -511,6 +545,51 @@ Each ends with something that runs.
 | M6 | Finish and publish | Settings kept between runs, shortcuts, `viewer/README.md`, a section in the root README, `docs/Viewer.md`. The viewer's publish workflow of section 4.1 | A new user can install and use the viewer from the documentation alone. Both workflows are in place; the first `viewer-v*` tag, and so the first real run, waits for a pipeline 3.x release |
 
 M2 and M3 do not depend on each other and can be taken in either order.
+
+### 13.1 State and measurements
+
+On 2026-12-09, after implementation.
+
+| # | State | Note |
+| --- | --- | --- |
+| M0 | Done, apart from the check by ear | The measurements below. The throwaway window was not kept |
+| M1 | Done | The summary is tested against the output of `inspect`, line by line |
+| M2 | Done | Tried on a `standard` file of a real track and on synthetic `fast` and `standard` files. No `full` file was made: the Lyrics page and the semantic lanes are tested only for their layout |
+| M3 | Done, apart from the check by ear | The engine and the clock are tested with the callback called by the test, and were run silently on two devices |
+| M4 | Done | Each page was looked at on a real `standard` file |
+| M5 | Done | Tried with the real command: a recipe added to `<Track>.xan.toml`, then `sonosthesia-audio bake`. The window showed the new stream and kept page, range, playhead and audio |
+| M6 | Done | Settings, shortcuts, the three documents, the workflow. The workflow has not run |
+
+Tests: 75 in `viewer/tests`, about a minute, all passing. The pipeline's
+own tests are unaffected: nothing under `sonosthesia_audio_pipeline/`,
+`schemas/` or the root `pyproject.toml` was touched.
+
+**Measured** on this machine (Windows 11, Python 3.14) with a real track
+of 3.1 minutes, a 48 kHz MP3 analysed with the `standard` profile:
+
+| What | Result |
+| --- | --- |
+| Reading the XAS file and decoding every stream | 0.07 s without the checksums, 1.73 s with them |
+| Decoding the MP3 and hashing it | About 11 s the first time in a process |
+| Waveform levels | 1.2 s |
+| Constant-Q spectrogram, 36 rows per octave | 2.1 s once the libraries are loaded (1.45 s at 24 rows). The first call in a process took 7 to 25 s, which is import time |
+| Whole load, cold, without a screen | About 20 s. The XAS side is on view long before |
+| Moving the playhead, per frame | 33 ms on the Signal page and 84 ms on the Baked page with pyqtgraph as it comes, all of it repainting curves. 3 to 12 ms on every page once curves keep their pixels |
+| Centred follow, per frame | 20 to 50 ms on the sector pages, about 180 ms on the Baked page of 35 lanes |
+| pyqtgraph with the `PySide6-Essentials` wheel alone | Works |
+
+**Audio output**, run silently (gain 0), speed as samples taken by the
+device per second of its own clock, over the rate asked for:
+
+| Device | File at 44.1 kHz | File at 48 kHz | Latency reported |
+| --- | --- | --- | --- |
+| The default output (MME) | 1.0000 | 1.0000 | 51 ms |
+| The built-in output through WASAPI | 0.9971, with WASAPI converting the rate | 1.0001 | 60 ms |
+
+The 0.9971 was measured over a short run and was not looked into. It
+does not move the playhead off the sound, since the playhead is placed
+from the samples handed over and the time the device gives for them, but
+it is one more reason for the check by ear.
 
 ## 14. Decisions
 
@@ -529,6 +608,23 @@ reading it.
 | 8 | Stems | No support for stem audio for now: nothing is loaded from supplied stem files or from the cache, and only the mix is played. The stem streams of the XAS file are still drawn. The design that was dropped is kept in section 17 |
 | 9 | Spectrogram scale | Constant-Q, so that it lines up with pitches (section 7.1) |
 | 10 | Pipeline release tags | `pipeline-v*` in place of `v*`, so that they cannot be confused with `viewer-v*` (section 4.1) |
+
+### 14.1 Taken during implementation
+
+Taken on 2026-12-09 by the implementation, where the plan left the
+choice to M0 or did not speak. They were not taken with the owner, and
+any of them can be changed without touching the rest.
+
+| # | Question | Decision |
+| --- | --- | --- |
+| 11 | Playhead drawing (section 11) | A line per lane, as planned first. Curves, stems and the waveform keep their pixels (Qt's device-coordinate cache), so a moving line repaints none of them. The overlay line and OpenGL were not needed |
+| 12 | Spectrogram resolution (section 16, point 2) | 36 rows per octave, kept on its timing: 2.1 s for 3.1 minutes. The two were not compared by eye |
+| 13 | Checksums | Verified in the worker thread after the first picture and reported as a fourth check, because verifying costs 25 times the read |
+| 14 | A device that refuses the sample rate of the file (section 15) | First WASAPI's own conversion, then one resampling at load with `soxr`. The playhead stays in samples of the file |
+| 15 | Longest audio (section 15) | 45 minutes. Longer audio is refused with a message and the XAS side is still shown |
+| 16 | Audio for an XAS file whose named audio is missing | An audio file with the same stem beside it |
+| 17 | Colours | A dark theme. Eight categorical colours and one sequential map from the reference palette of the data visualisation guidelines in use. The palette's validator was not run here (it needs Node.js, which this machine lacks) |
+| 18 | Licence file | A copy of `LICENSE` in `viewer/`, so that the viewer's distributions carry it |
 
 ## 15. Risks
 
@@ -556,10 +652,20 @@ are now decisions 6 to 9. What is left does not block M0.
    Proposed: not in this phase.
 2. **Spectrogram resolution.** 36 rows per octave is proposed. 24 would
    halve the time and the memory and still separate semitones. Settled
-   in M0 by looking at both on a real track.
+   in M0 by looking at both on a real track. *Half settled:* 36 was kept
+   on timing (decision 12); the look at both is still to do.
 3. **The trusted publisher on PyPI** for `sonosthesia-audio-viewer`
    (section 4.1) has to be set up by the owner of the PyPI account. It
    is needed only before the first viewer tag.
+4. **What the viewer wanted from the pipeline and did not find**
+   (section 2). One thing: `inspect` prints its summary and offers no
+   function that returns it, so `summary.py` words the same lines again.
+   A test compares the two, and fails when `inspect` changes its words.
+5. **Centred follow** does not reach display rate on large pages
+   (section 13.1). Moving the lanes each frame redraws every curve.
+   Drawing curves from precomputed levels, as the waveform is, would fix
+   it. Proposed: only if the mode is used.
+6. **Other platforms.** The viewer was run on Windows only.
 
 ## 17. Later
 

@@ -8,8 +8,8 @@ example on a Unity Timeline.
 > **Version 3 is in development on this branch.** It writes XAS version 2,
 > which the readers for version 1 files do not open. The released version
 > (2.2, XAS version 1) is on the `release/2.2` branch and on PyPI.
-> The design is in [docs/Phase1.md](docs/Phase1.md). A viewer for XAS files
-> is planned in [docs/Phase2.md](docs/Phase2.md).
+> The design is in [docs/Phase1.md](docs/Phase1.md). A [viewer](#viewer)
+> for XAS files is a second package of this repository.
 
 ## Install
 
@@ -47,6 +47,7 @@ sonosthesia-audio export Track.xas            # CSV and JSON, for a look at the 
 sonosthesia-audio audition Track.mp3          # the track with clicks on pulses, beats and bars
 sonosthesia-audio corrections Track.mp3       # draft corrections file from the analysis
 sonosthesia-audio check                       # analysers installed, and their licences
+sonosthesia-audio conformance -o out          # fixture and expected values for testing a reader
 ```
 
 ### Stems
@@ -199,6 +200,37 @@ x.window("mix.loudness", 12.5, "2 bars", alignment="centred")
 
 Engine readers for version 2 are not written yet.
 
+## Viewer
+
+`sonosthesia-audio-view` shows an XAS file against its audio: every
+signal and event on one time axis, with playback and a playhead over
+everything drawn. It is the way to check by eye and by ear that a bar
+line, a chord or a kick sits where the music puts it.
+
+It is a second package, in [viewer/](viewer/), with its own version and
+its own dependencies (PySide6, pyqtgraph and sounddevice). The pipeline
+does not depend on it. From a clone:
+
+```
+pip install -e . -e viewer
+sonosthesia-audio-view Track.mp3              # finds Track.xas beside it
+sonosthesia-audio-view Track.xas              # finds the audio named in the file
+```
+
+- An overview page, a page per sector of the analysis (signal, onsets,
+  musical time, layers, drums, pitch, structure, harmony, direction,
+  mood, lyrics, baked responses), and a page where any stream of the
+  file can be ticked.
+- A constant-Q spectrogram, whose rows are pitches, under the notes and
+  the pitch curves.
+- Playback of the mix with seek and scrubbing. The playhead follows what
+  the audio device says is being heard.
+- The window reloads when `bake` or `analyse` rewrites the file, and
+  keeps the page and the range on view.
+
+The viewer only reads: it writes no file and runs no analysis. See
+[docs/Viewer.md](docs/Viewer.md).
+
 ## Development
 
 ```
@@ -216,3 +248,32 @@ Analysers are classes registered under a capability (`registry.py`,
 `analysers/`). A third-party package can add one through the entry-point
 group `sonosthesia_audio_pipeline.analysers`; an analyser declares its
 licence class, and the licence mode decides whether it may run.
+
+The viewer has its own tests, which need no audio device, screen or
+model:
+
+```
+.venv/bin/pip install -e viewer
+.venv/bin/python -m unittest discover -s viewer/tests
+```
+
+## Releasing
+
+Pushing a tag publishes to PyPI. Each package has its own tag, and the
+workflow checks the tag against the version of that package before it
+builds.
+
+| Package | Tag | Workflow | Version read from |
+| --- | --- | --- | --- |
+| Pipeline 3.x, on `dev` | `pipeline-v<version>` | `.github/workflows/publish.yml` | `pyproject.toml` |
+| Pipeline 2.2.x, on `release/2.2` | `v<version>` | The older workflow file of that branch | `pyproject.toml` |
+| Viewer | `viewer-v<version>` | `.github/workflows/publish-viewer.yml` | `viewer/pyproject.toml` |
+
+- On `dev` a tag named `v3.0.0` starts nothing and reports nothing. The
+  pipeline tag is `pipeline-v3.0.0`.
+- The viewer needs pipeline 3.x, which is not on PyPI yet. The first
+  `viewer-v*` tag comes after the first 3.x release of the pipeline (a
+  pre-release is enough).
+- The PyPI project `sonosthesia-audio-viewer` needs a trusted publisher
+  entry naming `publish-viewer.yml` before that first tag. It is set up
+  once, by hand, by the owner of the PyPI account.

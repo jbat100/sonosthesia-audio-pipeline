@@ -154,5 +154,83 @@ class XasFile:
         series = ops.window_series(values, track.period, amount, alignment, shape, statistic, offset)
         return ops.sample(series, track.start, track.period, t)
 
+    # ---- full level: responses over events (sections 6.6 to 6.8)
+    def _seconds(self, spec, at, direction: str):
+        """Length in seconds of a duration at each of the times `at`."""
+        amount, unit = parse_duration(spec)
+        at = np.asarray(at, dtype=np.float64)
+        if unit == "seconds":
+            return np.full(at.shape, amount)
+        ptrack, _, position = self._component(f"{unit}.position")
+        return ops.span_seconds(position, ptrack.start, ptrack.period, at, amount, direction)
+
+    def _filtered(self, name: str, channel=None, label=None, minimum: Optional[dict] = None) -> EventTrack:
+        """Records of a stream, kept by channel, label and the least value of
+        attributes (`minimum` maps an attribute name to that value)."""
+        track = self.events(name, channel, label)
+        for attribute, least in (minimum or {}).items():
+            track = track.select(track.attributes[attribute] >= float(least))
+        return track
+
+    @staticmethod
+    def _unsorted(t, series):
+        """Evaluate `series(sorted times)` for times in any order."""
+        t = np.atleast_1d(np.asarray(t, dtype=np.float64))
+        order = np.argsort(t, kind="stable")
+        out = np.zeros(len(t))
+        out[order] = series(t[order])
+        return out
+
+    def envelope(self, name: str, t, attack=0.0, hold=0.0, decay="200 ms", lead=0.0,
+                 attack_curve: str = "linear", decay_curve: str = "linear", scale_by=None,
+                 scale_range=(0.0, 1.0), combine: str = "maximum", channel=None, label=None,
+                 minimum: Optional[dict] = None):
+        """One attack, hold and decay per record, evaluated at time(s) t.
+        Durations are seconds or texts such as "1/2 beat"; musical durations
+        are measured at each record. `lead` may be "attack"."""
+        track = self._filtered(name, channel, label, minimum)
+        at = track.start
+        a = self._seconds(attack, at, "back")
+        h = self._seconds(hold, at, "forward")
+        d = self._seconds(decay, at, "forward")
+        l = a if isinstance(lead, str) and lead == "attack" else self._seconds(lead, at, "back")
+        if scale_by:
+            lo, hi = scale_range
+            strengths = np.clip((track.attributes[scale_by].astype(np.float64) - lo)
+                                / max(hi - lo, 1e-12), 0.0, 1.0)
+        else:
+            strengths = np.ones(len(track))
+        return self._unsorted(t, lambda times: ops.envelope_series(
+            times, at, strengths, a, h, d, l, attack_curve, decay_curve, combine))
+
+    def approach(self, name: str, t, length="1 bar", curve: str = "linear", release=0.0,
+                 release_curve: Optional[str] = None, channel=None, label=None,
+                 minimum: Optional[dict] = None):
+        """A ramp from 0 to 1 over `length` before each record, then an
+        optional `release` back to 0."""
+        track = self._filtered(name, channel, label, minimum)
+        at = track.start
+        rise = self._seconds(length, at, "back")
+        fall = self._seconds(release, at, "forward")
+        return self._unsorted(t, lambda times: ops.envelope_series(
+            times, at, np.ones(len(at)), rise, 0.0, fall, rise, curve, release_curve or curve,
+            "maximum"))
+
+    def rate(self, name: str, t, width="1 s", alignment: str = "trailing", channel=None,
+             label=None, minimum: Optional[dict] = None):
+        """Records per second in a window around time(s) t."""
+        t = np.atleast_1d(np.asarray(t, dtype=np.float64))
+        track = self._filtered(name, channel, label, minimum)
+        direction = {"trailing": "back", "centred": "centre", "leading": "forward"}[alignment]
+        return ops.rate_series(t, track.start, self._seconds(width, t, direction), alignment)
+
+    def span(self, unit: str, t, amount: float, direction: str = "back"):
+        """Seconds taken by `amount` pulses, beats, bars, phrases or sections
+        before, after or around time(s) t (section 6.9)."""
+        if unit not in LEVELS:
+            raise ValueError(f"unknown unit {unit!r}")
+        return self._seconds(f"{amount} {unit}", np.atleast_1d(np.asarray(t, dtype=np.float64)),
+                             direction)
+
 
 __all__ = ["XasFile", "SEGMENT"]

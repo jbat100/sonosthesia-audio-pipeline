@@ -1,4 +1,4 @@
-"""Command line: sonosthesia-audio <analyse|bake|inspect|export|recipes|check>."""
+"""Command line: sonosthesia-audio <analyse|bake|inspect|export|recipes|check|conformance>."""
 from __future__ import annotations
 
 import argparse
@@ -331,6 +331,26 @@ def _check(args) -> int:
     return 0
 
 
+def _conformance(args) -> int:
+    """Write the conformance fixture and the reference reader's results."""
+    import subprocess
+
+    from . import conformance
+
+    commit = args.commit
+    if commit is None:
+        try:
+            commit = subprocess.run(
+                ["git", "rev-parse", "--short", "HEAD"], cwd=Path(__file__).parent,
+                capture_output=True, text=True, check=True).stdout.strip() or "unknown"
+        except (OSError, subprocess.CalledProcessError):
+            commit = "unknown"
+    result = conformance.write(args.output, commit)
+    print(f"{result['xas']}: {result['bytes']} bytes, {result['streams']} streams")
+    print(f"{result['expected']}: {result['cases']} cases (pipeline commit {commit})")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="sonosthesia-audio",
@@ -384,6 +404,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--preset", default="standard")
     p.add_argument("--stems", default="drums,bass,other,vocals")
 
+    p = sub.add_parser("conformance", help="write the fixture and expected values that "
+                                           "readers of XAS v2 are tested against")
+    p.add_argument("-o", "--output", default=".", help="folder to write into")
+    p.add_argument("--commit", help="pipeline commit recorded in the fixture "
+                                    "(default: asked from git)")
+
     p = sub.add_parser("check", help="list analysers and licences, or verify files")
     p.add_argument("paths", nargs="*", help="XAS files to verify")
     p.add_argument("--licence", "--license", choices=["commercial", "any"])
@@ -408,6 +434,8 @@ def main(argv=None) -> int:
         return _recipes(args)
     if args.command == "check":
         return _check(args)
+    if args.command == "conformance":
+        return _conformance(args)
     build_parser().print_help()
     return 2
 

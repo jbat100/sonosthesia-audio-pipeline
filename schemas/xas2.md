@@ -304,10 +304,11 @@ Over the records of a stream, optionally filtered by channel and label:
 - `since_previous(t)`: `t - start` of the last record with `start <= t`.
 - `until_next(t)`: `start - t` of the first record with `start > t`.
 
-Both can be asked in seconds or in pulses, beats or bars: the difference of
-the position signal (`pulse.position`, `beat.position`, `bar.position`)
-between the two times. When there is no such record the result is the length
-of the track in the unit asked.
+Both can be asked in seconds or in pulses, beats, bars, phrases or sections:
+the difference of the position signal (`pulse.position`, `beat.position`,
+`bar.position`, `phrase.position`, `section.position`) between the two
+times. When there is no such record the result is the length of the track in
+the unit asked.
 
 ### 6.5 Windowed sampling
 
@@ -377,9 +378,10 @@ length`, `hold = 0`, `decay = release`, strength 1 and `maximum`.
 
 ### 6.9 Musical durations
 
-A duration in pulses, beats or bars is converted to seconds where it is
-applied, with the position signal `p` of that unit (`pulse.position`,
-`beat.position`, `bar.position`; monotonic, sampled linearly). With
+A duration in pulses, beats, bars, phrases or sections is converted to
+seconds where it is applied, with the position signal `p` of that unit
+(`pulse.position`, `beat.position`, `bar.position`, `phrase.position`,
+`section.position`; monotonic, sampled linearly). With
 `T(x)` the time at which `p` reaches `x` (linear between frames, clamped to
 the stream), a duration of `d` units at time `t` is:
 
@@ -402,3 +404,28 @@ begins with `baked.`, its component has `"baked": true` and a `recipe` object
 holding the operation and parameters that made it, and the stream's `source`
 is `baked`. Recipes are described in [docs/Recipes.md](../docs/Recipes.md).
 Removing every baked stream from a file loses no information.
+
+## 8. Conformance
+
+`sonosthesia-audio conformance -o <folder>` writes two files for testing a
+reader:
+
+- `conformance.xas`: a small synthetic file with every codec and
+  interpolation, vector components, a stream that starts after tick 0, a
+  change of metre and tempo, point and segment streams with channels, labels
+  and attributes, and a baked response of every recipe operation. Every
+  event lies on a whole tick.
+- `conformance.expected.json`: the results of the reference reader for a
+  list of queries. Each case has an `op` (`sample`, `normalised`,
+  `events_in`, `segment_at`, `since_previous`, `until_next`, `window`,
+  `span`, `envelope`, `approach`, `rate`), its arguments, the query times as
+  `t` (seconds) or `ticks` (exact: seconds = tick / sample rate), and
+  `expected`.
+
+A basic reader passes the `sample`, `normalised`, `events_in` and
+`segment_at` cases. A full reader passes all of them, and the responses it
+computes from the `recipe` of each baked stream equal the stored stream, up
+to the quantisation of the stream and of the recipe's sources.
+
+Both files are the same on every run of one pipeline version; the fixture
+records the commit in `metadata.conformance.pipelineCommit`.
