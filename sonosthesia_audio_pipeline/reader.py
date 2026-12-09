@@ -16,7 +16,7 @@ from .recipes import parse_duration
 from .tracks import ContinuousTrack, EventTrack, SEGMENT
 from .xas import XasContainer
 
-LEVELS = ("pulse", "beat", "bar")
+LEVELS = ("pulse", "beat", "bar", "phrase", "section")
 
 
 class XasFile:

@@ -54,7 +54,7 @@ A recipe whose source does not exist in a track is skipped with a note, so
 one list serves every track.
 
 Durations are written as `"120 ms"`, `"8 s"`, or in musical time as
-`"1/2 beat"`, `"2 bars"`, `"3 pulses"`. Musical durations follow the tempo
+`"1/2 beat"`, `"2 bars"`, `"3 pulses"`, `"1 phrase"`, `"1 section"`. Musical durations follow the tempo
 and metre of the track where they are applied, and need a file with a metre
 map.
 
@@ -86,7 +86,7 @@ Events per second in a window.
 | `source` | event stream | required |
 | `width`, `alignment` | as above | `1 s`, `trailing` |
 | `channel`, `label` | keep these channels or labels (a name or a list) | all |
-| `min_level`, `min_weight` | keep events at or above this attribute value | none |
+| `min_level`, `min_weight` | keep events whose `level` or `weight` attribute is at least this (accent level, metrical weight) | none |
 
 ### `envelope`
 
@@ -152,8 +152,14 @@ mean of loudness.
 | `baked.bar.arrive` | envelope that peaks on each bar line: one beat up, one beat down |
 | `baked.drums.kick` | envelope on each kick, scaled by velocity, exponential decay over 150 ms |
 | `baked.drums.snare` | the same on each snare, 200 ms |
+| `baked.section.progress`, `baked.phrase.progress` | 0 to 1 through the current section or phrase |
+| `baked.section.until_next` | seconds to the next section |
+| `baked.section.approach` | ramp over two bars that arrives on the next section, `ease_in` |
+| `baked.section.arrive` | envelope that peaks on each section start: one bar up, one bar down |
+| `baked.accent` | envelope on each accent of level 4 or 5, exponential decay over one beat |
 
-The beat and bar rows need a metre map (not `--profile fast`), the drum rows
-a drum stem. Recipes whose source is missing are skipped.
+The beat, bar, section and accent rows need a metre map (not `--profile
+fast`), the drum rows a drum stem. Recipes whose source is missing are
+skipped.
 
 Stem loudness responses share the range of the mix response, so they compare.

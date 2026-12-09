@@ -109,6 +109,50 @@ def metrical_position(m, times):
 
 
 @assemble_hook
+def _bar_statistics(ctx, tracks):
+    """Loudness and peak of each bar, as attributes of the bar records. The
+    window is the bar itself, not a chosen time constant."""
+    bars = next((t for t in tracks if t.name == "bar.bars"), None)
+    features = next((t for t in tracks if t.name == "mix.features"), None)
+    if bars is None or features is None or len(bars) == 0:
+        return tracks
+    power = 10.0 ** (features.get("mix.loudness").astype(np.float64) / 10.0)
+    peak = features.get("mix.peak").astype(np.float64)
+    a = np.clip(np.rint(bars.start / features.period).astype(int), 0, len(power) - 1)
+    z = np.clip(np.rint((bars.start + bars.duration) / features.period).astype(int), a + 1, len(power))
+    loud = [10.0 * np.log10(max(float(power[i:j].mean()), 1e-12)) for i, j in zip(a, z)]
+    high = [float(peak[i:j].max()) for i, j in zip(a, z)]
+    new = EventTrack(bars.name, bars.start, bars.duration, bars.channel, bars.label,
+                     {**bars.attributes, "loudness": loud, "peak": high}, bars.channels, bars.labels,
+                     bars.semantics, bars.source, bars.analyser, bars.export, bars.live)
+    return [new if t is bars else t for t in tracks]
+
+
+@assemble_hook
+def _cues(ctx, tracks):
+    """Author-defined events from the corrections file: `[[cue]]` with a
+    `name` and a `time` in seconds or a `bar` number."""
+    given = ctx.config.corrections.get("cue") or []
+    if not given:
+        return tracks
+    m = metre_of(ctx)
+    times, names = [], []
+    for entry in given:
+        if "time" in entry:
+            at = float(entry["time"])
+        elif "bar" in entry and m is not None and int(entry["bar"]) in m.bar_numbers:
+            at = float(m.bar_times()[int(np.argmax(m.bar_numbers == int(entry["bar"])))])
+        else:
+            ctx.log(f"  - cue {entry.get('name', '?')}: no time, or a bar that is not in the metre map")
+            continue
+        times.append(min(max(at, 0.0), ctx.duration))
+        names.append(str(entry.get("name", "cue")))
+    labels = list(dict.fromkeys(names))
+    return tracks + [EventTrack("cues", times, None, None, [labels.index(n) for n in names],
+                                labels=labels, source="corrected", live="no")]
+
+
+@assemble_hook
 def _annotate_events(ctx, tracks):
     """Give onsets (and later drum hits and notes) their metrical position."""
     m = metre_of(ctx)
@@ -117,7 +161,7 @@ def _annotate_events(ctx, tracks):
     out = []
     for t in tracks:
         if isinstance(t, EventTrack) and t.semantics == "point" and \
-                t.name.rsplit(".", 1)[-1] in ("onsets", "hits", "notes") and len(t):
+                t.name.rsplit(".", 1)[-1] in ("onsets", "hits", "notes", "accents") and len(t):
             weight, in_bar = metrical_position(m, t.start)
             t = EventTrack(t.name, t.start, t.duration, t.channel, t.label,
                            {**t.attributes, "weight": weight, "pulse": in_bar}, t.channels,

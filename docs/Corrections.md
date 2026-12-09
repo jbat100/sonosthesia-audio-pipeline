@@ -2,7 +2,7 @@
 
 Analysis is sometimes wrong, and some things cannot be known from the audio:
 whether a bar of seven pulses is 7/8 or 7/4, where bar 1 is, how a section
-of changing metres is counted. Two inputs supply that: a corrections file,
+of changing metres is counted, what a section is called. Two inputs supply that: a corrections file,
 written by hand, and a MIDI file of the track.
 
 ## The corrections file
@@ -65,6 +65,37 @@ time = 71.482
 ```
 
 pins the start of a bar to a time (the nearest pulse).
+
+### `[[section]]`
+
+```toml
+[[section]]
+start_bar = 1
+label = "intro"
+
+[[section]]
+start_bar = 17
+label = "chorus"
+```
+
+When the file lists sections, they replace the estimated ones: each starts
+at its bar and runs to the next, and the first starts where the track
+starts. Sections with the same label are the same material (`occurrence`
+counts them). The draft lists the sections as found, with their letters:
+move a start, rename, or delete an entry to merge it into the one before.
+Phrases, roles and section responses follow.
+
+### `[[cue]]`
+
+```toml
+[[cue]]
+name = "lights_out"
+bar = 49            # or: time = 71.5
+```
+
+An event of your own, written to the `cues` stream with the name as its
+label. Cues are applied when the file is written, so `bake` is enough after
+editing them.
 
 ### Other entries
 

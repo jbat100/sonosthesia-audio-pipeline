@@ -156,7 +156,10 @@ rewrites the file from the cache after editing recipes or corrections.
   density, syncopation and feel; pitch and notes of the bass and of a lead
   or vocal stem.
 
-Not implemented yet: sections and phrases, harmony, mood descriptors.
+- Structure: sections with repetition letters and roles, phrases, novelty,
+  builds and drops; accents ranked over the track, climaxes, tension.
+
+Not implemented yet: harmony, mood descriptors.
 
 ## The format
 

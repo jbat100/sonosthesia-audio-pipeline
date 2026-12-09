@@ -127,7 +127,7 @@ Stream `metre.tempo`, one frame per 16 hops:
 
 | Stream | Kind | Label | Attributes |
 | --- | --- | --- | --- |
-| `bar.bars` | segments | The bar's metre: `4` (estimated), `4/4`, `7/8 2+2+3` | `number` (from 1), `pulses`, `beats`, `numerator`, `denominator` (0 when estimated), `unit` (note value of the pulse, 4 or 8, 0 when unknown), `tempo` (pulses per minute), `length` (seconds), `confidence` |
+| `bar.bars` | segments | The bar's metre: `4` (estimated), `4/4`, `7/8 2+2+3` | `number` (from 1), `pulses`, `beats`, `numerator`, `denominator` (0 when estimated), `unit` (note value of the pulse, 4 or 8, 0 when unknown), `tempo` (pulses per minute), `length` (seconds), `confidence`, `loudness` (LUFS over the bar), `peak` (dB, highest in the bar) |
 | `beat.beats` | point events with duration | | `index` in the bar (0 first), `pulses` in the beat, `bar` number, `weight` (3 on a bar line, else 2), `confidence` |
 | `pulse.pulses` | point events with duration | | `index` in the bar, `weight` (3, 2 or 1), `confidence` |
 | `tempo.regions` | segments | | `tempo` (pulses per minute), `residual` (seconds, spread of the onsets around the grid), `rigid` (1 for an exact grid) |
@@ -275,6 +275,89 @@ than 55 ms are dropped.
 A chordal stem (`other`, `instruments`) has no notes yet. On a stem that is
 not monophonic the tracker follows the strongest voice and the notes are a
 texture, not a transcription.
+
+## Structure
+
+Needs a metre map; everything here lies on bar lines. Each bar is described
+by its timbre, harmony, loudness, onset density, rhythm (where in the bar
+the low, mid and high onsets fall) and, with stems, the loudness of each
+stem. Sections start where the bars before a bar line differ from the bars
+after it more than each side differs within itself.
+
+| Stream | Kind | Label | Attributes |
+| --- | --- | --- | --- |
+| `structure.sections` | segments | Repetition letter: `A`, `B`, … in order of first appearance. Sections with the same letter are the same material. | `cluster` (index of the letter), `occurrence` (1 for the first time the letter appears), `intensity` (rank of the section's loudness among the sections, 0 quietest to 1 loudest), `level` (the same on a dB scale, 0–1), `loudness` (LUFS), `bars`, `bar` (number of its first bar) |
+| `structure.roles` | segments | `intro`, `main`, `peak`, `break`, `build`, `outro` | |
+| `structure.phrases` | segments | | `index` in the section (0 first), `bars`, `loudness`, `peak` |
+| `structure.drops` | point events | | `strength` 0–1, `bar` |
+| `structure.builds` | segments | | `strength` 0–1, `bars` |
+
+Sections are at least 4 bars long. A change of metre or tempo starts a
+section. A section longer than 32 bars is split at its clearest bar line.
+
+Roles come from loudness and place only: `intro` and `outro` are a first or
+last section well below the loudest; `peak` is the loudest tier; `break` a
+quiet section inside the track; `build` a short rising section that leads
+into a louder one; `main` the rest. The option `labels` of
+`structure.novelty` renames them: `song` gives verse, chorus and bridge for
+main, peak and break; `electronic` gives drop and breakdown for peak and
+break. They are a rough guide; the letters are the dependable part.
+
+Phrases divide each section from its start: eight bars when the section is
+at least 16 bars and divides evenly, otherwise four, with a short remainder
+at the end.
+
+A drop is a bar line where the low end comes in: the level below 250 Hz over
+the next two bars is at least 6 dB above that of the two bars before, and
+the mix at least 2 dB. A build is the stretch of 2 to 16 bars before a drop
+over which brightness and onset density rise the most while the low end
+stays below where it lands.
+
+Stream `structure.position`, one frame per hop:
+
+| Signal | Meaning |
+| --- | --- |
+| `phrase.position` | Phrases since the start, rising by exactly 1 over each phrase. |
+| `section.position` | The same for sections. |
+
+`"1 phrase"` and `"1 section"` are valid durations wherever a musical
+duration is.
+
+`structure.novelty` (one frame per 16 hops, constant around each bar line):
+how much the music changes at the nearest bar line, 0–1, where 0.5 is the
+level at which a bar line starts a section.
+
+Descriptor metadata `structure`: `form` (the letters in order), `sections`,
+`phrases`, `drops`, `builds`, `source`.
+
+## Direction
+
+Detections that need the whole track. None of them is smoothed or shaped.
+
+Event stream `director.accents`: every onset of the mix (channel `full`),
+ranked over the track.
+
+| Attribute | Meaning |
+| --- | --- |
+| `level` | 0 to 5. Level 5 is a handful per track (one per 30 s, at least 4); level 4 the next 3 % of the onsets, level 3 the next 10 %, level 2 the next 25 %, level 1 the next 30 %. |
+| `score` | What the rank is made from: onset strength × (1 + half the metrical weight), plus 1 on the start of a section, 1 on a drop and 0.5 on the start of a phrase. |
+| `strength`, `weight`, `pulse` | As for onsets. |
+
+Filter by level to choose how often something happens: `min_level = 4` in a
+recipe, or the same test in a reader.
+
+Event stream `director.climaxes`: up to three bar lines where the four bars
+that follow are louder than the eight before by the most (at least 3 dB).
+`rank` (1 = the largest), `rise` (dB).
+
+`director.tension` (one frame per hop, 0–1): the mean of brightness and
+roughness, each normalised between its 1st and 99th percentile over the
+sounding part of the track.
+
+## Cues
+
+Event stream `cues`: the `[[cue]]` entries of the corrections file, label =
+the cue name. See [Corrections](Corrections.md).
 
 ## Score
 

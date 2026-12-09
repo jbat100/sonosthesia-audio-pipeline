@@ -249,3 +249,50 @@ def write_band(folder, name: str, stems: dict, sr: int = 44100):
     for stem, y in stems.items():
         write(folder / f"{name} STEMS {stem.upper()}.wav", y, sr)
     return folder / f"{name}.wav"
+
+
+def song(form, pulse: float = 0.5, sr: int = 44100, lead_in: float = 0.5, tail: float = 1.0,
+         seed: int = 11):
+    """A mix with sections, for structure: `form` is a list of (kind, bars)
+    in 4/4. Kind "quiet" is hats, a rim on the backbeat and a high pad;
+    "full" adds kick, snare, a bass line and a melody; "other" is a full
+    section with another groove, bass line and register. Returns (audio,
+    truth) with the bar-line times and the bar at which each section starts."""
+    rng = np.random.default_rng(seed)
+    total = sum(bars for _, bars in form)
+    n = int((lead_in + total * 4 * pulse + tail) * sr)
+    y = (0.0003 * rng.standard_normal(n)).astype(np.float32)
+    starts, bar = [], 0
+    for kind, bars in form:
+        starts.append(bar)
+        for k in range(bars):
+            t0 = lead_in + (bar + k) * 4 * pulse
+            for half in range(8):
+                at = t0 + half * pulse / 2
+                place(y, burst("hat", sr, rng), at, sr, 0.2)
+                if kind == "quiet":
+                    if half in (2, 6):
+                        place(y, burst("tone", sr, rng), at, sr, 0.15)
+                elif kind == "full":
+                    if half in (0, 5):
+                        place(y, burst("kick", sr, rng), at, sr, 0.9)
+                    if half in (2, 6):
+                        place(y, burst("snare", sr, rng), at, sr, 0.6)
+                else:
+                    if half in (0, 3, 4, 7):
+                        place(y, burst("kick", sr, rng), at, sr, 0.9)
+                    if half == 4:
+                        place(y, burst("snare", sr, rng), at, sr, 0.6)
+            if kind == "quiet":
+                place(y, tone(midi_hz(76 + [0, 3][k % 2]), 4 * pulse - 0.05, sr, 0.05, 0.1), t0, sr)
+            else:
+                notes = [40, 43, 45, 38] if kind == "full" else [36, 36, 41, 43]
+                top = [64, 67, 69, 72] if kind == "full" else [79, 77, 74, 72]
+                for j in range(2):
+                    place(y, tone(midi_hz(notes[(2 * k + j) % 4]), 2 * pulse - 0.08, sr, 0.3),
+                          t0 + 2 * j * pulse, sr)
+                for j in range(4):
+                    place(y, tone(midi_hz(top[(k + j) % 4]), pulse - 0.1, sr, 0.15, 0.2),
+                          t0 + j * pulse, sr)
+        bar += bars
+    return np.clip(y, -1, 1), {"bars": lead_in + 4 * pulse * np.arange(total + 1), "starts": starts}

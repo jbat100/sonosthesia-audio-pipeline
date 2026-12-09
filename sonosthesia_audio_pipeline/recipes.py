@@ -16,7 +16,8 @@ from .tracks import Component, ContinuousTrack, EventTrack
 
 SECONDS = {"s": 1.0, "sec": 1.0, "second": 1.0, "seconds": 1.0, "ms": 0.001}
 MUSICAL = {"pulse": "pulse", "pulses": "pulse", "beat": "beat", "beats": "beat",
-           "bar": "bar", "bars": "bar"}
+           "bar": "bar", "bars": "bar", "phrase": "phrase", "phrases": "phrase",
+           "section": "section", "sections": "section"}
 _OPS = {}
 
 
@@ -26,7 +27,8 @@ class RecipeError(ValueError):
 
 def parse_duration(value):
     """'8 s', '120 ms', '1/2 beat', '2 bars' or a number of seconds ->
-    (amount, unit) with unit 'seconds', 'pulse', 'beat' or 'bar'."""
+    (amount, unit) with unit 'seconds', 'pulse', 'beat', 'bar', 'phrase'
+    or 'section'."""
     if isinstance(value, (int, float)):
         return float(value), "seconds"
     m = re.fullmatch(r"\s*([0-9.]+(?:\s*/\s*[0-9.]+)?)\s*([a-zA-Z]+)\s*", str(value))
@@ -353,6 +355,7 @@ def preset(name: str, stems: Optional[list] = None) -> list:
                "alignment": "centred"}},
     ]
     recipes += _musical_preset()
+    recipes += _structure_preset()
     for kind, decay in (("kick", "150 ms"), ("snare", "200 ms")):
         recipes.append({"name": f"baked.drums.{kind}", "op": "envelope", "source": "drums.hits",
                         "label": kind, "decay": decay, "decay_curve": "exponential",
@@ -376,6 +379,24 @@ def _musical_preset() -> list:
                     "attack": "1 beat", "lead": "attack", "decay": "1 beat",
                     "curve": "ease_in_out"})
     return recipes
+
+
+def _structure_preset() -> list:
+    """Responses to sections, phrases and accents. Skipped without them."""
+    return [
+        {"name": "baked.section.progress", "op": "proximity", "source": "structure.sections",
+         "measure": "progress"},
+        {"name": "baked.section.until_next", "op": "proximity", "source": "structure.sections",
+         "measure": "until_next", "unit": "seconds", "unit_label": "s"},
+        {"name": "baked.section.approach", "op": "approach", "source": "structure.sections",
+         "length": "2 bars", "curve": "ease_in"},
+        {"name": "baked.section.arrive", "op": "envelope", "source": "structure.sections",
+         "attack": "1 bar", "lead": "attack", "decay": "1 bar", "curve": "ease_in_out"},
+        {"name": "baked.phrase.progress", "op": "proximity", "source": "structure.phrases",
+         "measure": "progress"},
+        {"name": "baked.accent", "op": "envelope", "source": "director.accents", "min_level": 4,
+         "decay": "1 beat", "decay_curve": "exponential"},
+    ]
 
 
 def to_toml(recipes: list) -> str:

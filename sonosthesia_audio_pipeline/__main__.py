@@ -121,6 +121,15 @@ def _corrections(args) -> int:
                 lines += ["[[meter]]", f"from_bar = {number}", f'pattern = "{text}"', ""]
             lines += ["# [[anchor]]               # pin a bar to a time", "# bar = 33",
                       "# time = 71.482", ""]
+            sections = ctx.events("structure.sections")
+            if sections is not None and len(sections):
+                lines += ["# Sections as found. Sections listed here replace the estimate: move a",
+                          "# start, rename, delete to merge. The same label means the same material.", ""]
+                for bar, label in zip(sections.attributes["bar"], sections.label):
+                    lines += ["[[section]]", f"start_bar = {max(int(bar), 1)}",
+                              f'label = "{sections.labels[int(label)]}"', ""]
+            lines += ["# [[cue]]                  # an event of your own, at a bar or a time",
+                      '# name = "lights_out"', "# bar = 49", ""]
         target.write_text("\n".join(lines), encoding="utf-8")
         print(f"wrote {target}")
     return 0
@@ -188,6 +197,10 @@ def _inspect(args) -> int:
             print(f"  metre {mt['main']} ({mt['source']})  {mt['tempo']} pulses/min  "
                   f"{mt['bars']} bars  {mt['regions']} tempo region(s)"
                   f"{'' if len(mt['metres']) < 2 else '  ' + str(mt['metres'])}")
+        if "structure" in meta:
+            st = meta["structure"]
+            print(f"  structure {st['form']} ({st['source']})  {st['phrases']} phrases  "
+                  f"{st['drops']} drop(s)  {st['builds']} build(s)")
         if "alignment" in meta:
             al = meta["alignment"]
             print(f"  score alignment: {al['level']}"
