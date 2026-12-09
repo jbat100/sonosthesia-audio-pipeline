@@ -1,14 +1,25 @@
-# Sonosthesia Audio Pipeline: Next Iteration Proposal
+# Sonosthesia Audio Pipeline: Phase 1, Analysis and XAS Version 2
 
 Status: design, revised 2026-12-09 with the decisions in
-[section 12](#12-decisions). Nothing in it is implemented. Version 2.2.0
-(the XAS v1 line) was published on 2026-12-09 and is parked on
-`release/2.2`; this work happens on `dev`.
+[section 12](#12-decisions). Version 2.2.0 (the XAS v1 line) was
+published on 2026-12-09 and is parked on `release/2.2`; this work happens
+on `dev`.
+
+This document was the proposal for the next iteration
+(`Proposal-NextIteration.md`). Its roadmap (section 10) is divided into
+stages 0 to 5. The Python side of those stages is on `dev`, in the
+commits named "Phase 0" to "Phase 5", which predate the word "stage".
+The engine readers, the resolution pyramid and the conformance fixtures
+are not written. Where this design and the code differ, the
+[README](../README.md), [Signals.md](Signals.md) and
+[schemas/xas2.md](../schemas/xas2.md) describe what was built.
+
+Phase 2, a viewer for XAS files, is planned in [Phase2.md](Phase2.md).
 
 This document sets out what `sonosthesia_audio_pipeline` should extract
 next, how to extract it with open-source Python tools, how the `.xas`
 format must change to carry it, and how engines consume it. It ends with a
-phased roadmap, the risks and the decisions taken.
+staged roadmap, the risks and the decisions taken.
 
 ## Contents
 
@@ -1194,7 +1205,7 @@ follows from that one query.
 
 **Text** (later). Lyrics need strings per event. A string-table chunk
 kind, referenced by `label`, keeps the descriptor small. This can wait
-for the lyrics phase.
+for the lyrics stage.
 
 ### 7.4 Normalisation contract
 
@@ -1462,7 +1473,7 @@ to a trailing window and report the substitution, not fail.
 | Synthetic tracks with metre and tempo changes, rendered from MIDI | Known ground truth for the metre map; the same MIDI, shifted, scaled and warped, tests score-guided metre and each alignment level, and shows how much misalignment each tolerates |
 | Tracks with an aligned score | Once alignment is trusted, a score gives bar and note ground truth for scoring estimation on real odd-metre music |
 | Separation check on dense, distorted mixes | Measures how far stem-based analysis can be trusted in the extreme genres |
-| Unity demo scene per phase | One representative scene using the phase's signals |
+| Unity demo scene per stage | One representative scene using the stage's signals |
 
 The annotated set should come from your own material and genres. Public
 benchmark figures say little about how a model behaves on the music you
@@ -1470,11 +1481,11 @@ will actually visualise.
 
 ## 10. Roadmap
 
-Each phase delivers Python analysis, format support, Unity consumption
-and a demo, so that every phase ends with something usable. The order
-after phase 1 follows decision 6: stems, structure, harmony.
+Each stage delivers Python analysis, format support, Unity consumption
+and a demo, so that every stage ends with something usable. The order
+after stage 1 follows decision 6: stems, structure, harmony.
 
-**Phase 0: foundations.** No new models.
+**Stage 0: foundations.** No new models.
 
 - Refactor into analysers, tracks and writers; add the artifact cache.
 - Licence class on analysers, the two modes, provenance in the
@@ -1493,7 +1504,7 @@ after phase 1 follows decision 6: stems, structure, harmony.
   marked in the Inspector.
 - Conformance fixtures.
 
-**Phase 1: musical time.** Two halves that can proceed in parallel.
+**Stage 1: musical time.** Two halves that can proceed in parallel.
 
 *Estimation.*
 
@@ -1520,7 +1531,7 @@ after phase 1 follows decision 6: stems, structure, harmony.
 
 *Unity.* Musical clock nodes; pulse, beat and bar grid in clip previews.
 
-**Phase 2: stems and instruments.**
+**Stage 2: stems and instruments.**
 
 - Per-stem activity, layer entrances and layer count.
 - Drum hits (tier A), kick rate, blast state.
@@ -1530,35 +1541,35 @@ after phase 1 follows decision 6: stems, structure, harmony.
 - Bass notes and vocal pitch.
 - User-supplied stems.
 
-**Phase 3: structure and direction.**
+**Stage 3: structure and direction.**
 
 - Sections, repetition labels, phrases, novelty; metre and tempo changes
   as boundary cues.
 - Label sets: song, electronic, riff-based.
 - Section intensity, bar and phrase statistics, climax and accent levels.
-- Tension, without its harmonic component until phase 4.
+- Tension, without its harmonic component until stage 4.
 - A demo that builds an energy arc, approach ramps and anticipated
   envelopes twice: in the consumer from the facts, and from baked
   signals.
 - Unity: Timeline markers and section labels in previews.
 
-**Phase 4: harmony.**
+**Stage 4: harmony.**
 
 - Chroma, global and local key, majorness, clarity.
 - Chords (tier A, then the large-vocabulary model).
 - Circle-of-fifths angle, tonal centroid, tension.
 - Harmonic component added to tension.
 
-**Phase 5: semantics.**
+**Stage 5: semantics.**
 
 - Arousal and valence proxies.
 - CLAP-based custom axes, tags and timbre trajectory.
 - Lyrics with word timing; text chunk in the format.
 
-Phase 0 and the estimation half of phase 1 are low-risk for steady-beat
-music. The risk in phase 1 lies in bars under metre changes, which is why
-score alignment sits in the same phase: it is the dependable route for
-that material. Phase 5 is exploratory.
+Stage 0 and the estimation half of stage 1 are low-risk for steady-beat
+music. The risk in stage 1 lies in bars under metre changes, which is why
+score alignment sits in the same stage: it is the dependable route for
+that material. Stage 5 is exploratory.
 
 ## 11. Risks
 
@@ -1574,7 +1585,7 @@ that material. Phase 5 is exploratory.
 | Valence and functional labels are unreliable | Labelled experimental; named component signals offered alongside |
 | A baked response and the same response computed in a consumer drift apart | One reference definition of each operation; the baked-versus-computed fixture; the recipe stored beside every baked signal |
 | Signal count overwhelms authors | Namespaced vocabulary; preset nodes for a core set; profiles that omit layers |
-| Format churn across phases | The v2 descriptor is generic, so new signals add streams without format changes |
+| Format churn across stages | The v2 descriptor is generic, so new signals add streams without format changes |
 | Analysis time grows | Artifact cache; `fast` profile; separation dominates and runs once |
 | Upstream projects go unmaintained | Models sit behind the analyser interface with a fallback order |
 
@@ -1588,13 +1599,13 @@ Taken on 2026-12-09.
 | 2 | Break with XAS v1 | Yes, a new major version. The current state was published as 2.2.0 and parked on `release/2.2`; work continues on `dev` | Section 7.2 |
 | 3 | Files per track | One file containing the mix and all stems | Section 7.6 |
 | 4 | Target material | Steady-beat electronic music, and music with frequent metre changes: progressive rock, mathcore, technical death metal and other extreme genres | Sections 4.3 (rewritten), 4.2, 4.4, 4.5; principle P9 |
-| 5 | Ground truth | MIDI files will often exist, but their start, end and tempo may not match the audio. A slightly misaligned file must still be usable for tempo changes and time signatures | Section 5.5 (score-guided metre, then tight alignment); phase 1 |
+| 5 | Ground truth | MIDI files will often exist, but their start, end and tempo may not match the audio. A slightly misaligned file must still be usable for tempo changes and time signatures | Section 5.5 (score-guided metre, then tight alignment); stage 1 |
 | 6 | Order after musical time | Stems, then structure, then harmony | Section 10 |
 | 7 | Envelopes, filters, ramps and anticipation | The analysis must not determine their parameters. Consumers can do all of it client-side with fine-grained control, and one signal may drive several targets through different shaping. The same responses can also be baked into the file, opt-in and configured at analysis time, so that reader code can be simpler (amended the same day: first decided as never baked) | Principle P10; sections 5.6, 7.5, 4.7, 4.1, 8.1, 8.2 |
 
 ### Open points
 
-Smaller questions that do not block phase 0.
+Smaller questions that do not block stage 0.
 
 1. **Version number for `dev`.** A new file format major suggests package
    version 3.0.0. The bump can happen with the first XAS v2 commit.
@@ -1614,7 +1625,7 @@ Smaller questions that do not block phase 0.
 A first draft of canonical names. `C` is continuous, `E` event, `S`
 segment. "Live" marks signals that a causal analyser could also provide.
 `<stem>` is one of `mix`, `drums`, `bass`, `vocals`, `other`. `<level>`
-is one of `pulse`, `beat`, `bar`. Phases are those of section 10.
+is one of `pulse`, `beat`, `bar`. Stages are those of section 10.
 
 The table lists the facts, which are always stored. Nothing in it is
 smoothed, enveloped or ramped (section 7.5). For every event and segment
@@ -1623,7 +1634,7 @@ stream `X` a full reader also derives, without storing them,
 Baked responses are extra signals under `baked.`, present only when
 recipes ask for them; section 5.6 lists those of the `standard` preset.
 
-| Name | Kind | Unit or range | Phase | Live |
+| Name | Kind | Unit or range | Stage | Live |
 | --- | --- | --- | --- | --- |
 | `<stem>.loudness` | C | K-weighted dB, per frame | 0 | yes |
 | `<stem>.peak` | C | dB, per frame | 0 | yes |

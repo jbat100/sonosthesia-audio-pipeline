@@ -1,4 +1,4 @@
-"""Phase 0: descriptors, onsets, the cache, the CLI and baked responses,
+"""Stage 0: descriptors, onsets, the cache, the CLI and baked responses,
 checked on synthetic audio with known content."""
 import contextlib
 import io

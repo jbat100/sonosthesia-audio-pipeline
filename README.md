@@ -8,7 +8,8 @@ example on a Unity Timeline.
 > **Version 3 is in development on this branch.** It writes XAS version 2,
 > which the readers for version 1 files do not open. The released version
 > (2.2, XAS version 1) is on the `release/2.2` branch and on PyPI.
-> The design is in [docs/Proposal-NextIteration.md](docs/Proposal-NextIteration.md).
+> The design is in [docs/Phase1.md](docs/Phase1.md). A viewer for XAS files
+> is planned in [docs/Phase2.md](docs/Phase2.md).
 
 ## Install
 

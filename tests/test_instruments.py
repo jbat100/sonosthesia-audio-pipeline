@@ -1,4 +1,4 @@
-"""Phase 2: stems and instruments. Pure functions, then the pipeline on a
+"""Stage 2: stems and instruments. Pure functions, then the pipeline on a
 synthetic band with supplied stems."""
 import importlib.util
 import tempfile

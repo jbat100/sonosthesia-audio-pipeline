@@ -1,4 +1,4 @@
-"""Phase 5: semantic axes and tags from a text-audio embedding."""
+"""Stage 5: semantic axes and tags from a text-audio embedding."""
 import importlib.util
 import tempfile
 import unittest

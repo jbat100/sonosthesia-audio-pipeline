@@ -1,4 +1,4 @@
-"""Phase 5: affect proxies and the timbre trajectory."""
+"""Stage 5: affect proxies and the timbre trajectory."""
 import importlib.util
 import tempfile
 import unittest

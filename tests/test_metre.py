@@ -1,4 +1,4 @@
-"""Phase 1: musical time. Pure functions first, then the pipeline on
+"""Stage 1: musical time. Pure functions first, then the pipeline on
 synthetic drum tracks with known pulses and bar lines."""
 import importlib.util
 import tempfile

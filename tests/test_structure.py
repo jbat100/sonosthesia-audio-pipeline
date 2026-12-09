@@ -1,4 +1,4 @@
-"""Phase 3: structure and direction."""
+"""Stage 3: structure and direction."""
 import importlib.util
 import tempfile
 import unittest

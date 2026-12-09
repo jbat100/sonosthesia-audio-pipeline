@@ -1,4 +1,4 @@
-"""Phase 4: harmony."""
+"""Stage 4: harmony."""
 import importlib.util
 import tempfile
 import unittest

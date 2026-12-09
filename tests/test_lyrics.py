@@ -1,4 +1,4 @@
-"""Phase 5: lyrics from a file with times, and from recognition on a vocal stem."""
+"""Stage 5: lyrics from a file with times, and from recognition on a vocal stem."""
 import importlib.util
 import tempfile
 import unittest
