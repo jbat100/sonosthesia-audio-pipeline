@@ -296,3 +296,46 @@ def song(form, pulse: float = 0.5, sr: int = 44100, lead_in: float = 0.5, tail: 
                           t0 + j * pulse, sr)
         bar += bars
     return np.clip(y, -1, 1), {"bars": lead_in + 4 * pulse * np.arange(total + 1), "starts": starts}
+
+
+PITCH_CLASSES = {"C": 0, "C#": 1, "D": 2, "D#": 3, "E": 4, "F": 5, "F#": 6, "G": 7, "G#": 8, "A": 9,
+                 "A#": 10, "B": 11}
+
+
+def chord_notes(name: str) -> list:
+    """Pitch classes of a triad named like "C" or "F#m"."""
+    minor = name.endswith("m")
+    root = PITCH_CLASSES[name[:-1] if minor else name]
+    return [root, (root + (3 if minor else 4)) % 12, (root + 7) % 12]
+
+
+def progression(chords, pulse: float = 0.5, sr: int = 44100, lead_in: float = 0.5, tail: float = 1.0,
+                seed: int = 13, drums: bool = True):
+    """A mix with one triad per bar of 4/4, for harmony: `chords` is a list
+    of names like "C" or "Am". Each bar has the root in the bass and the
+    triad as a held pad, struck again half way; with `drums`, a kick on
+    pulses 1 and 3, a snare on 2 and 4 and hats. Returns (audio, truth)
+    with the bar-line times and the chord names."""
+    rng = np.random.default_rng(seed)
+    n = int((lead_in + len(chords) * 4 * pulse + tail) * sr)
+    y = (0.0003 * rng.standard_normal(n)).astype(np.float32)
+    for bar, name in enumerate(chords):
+        t0 = lead_in + bar * 4 * pulse
+        if drums:
+            for half in range(8):
+                at = t0 + half * pulse / 2
+                place(y, burst("hat", sr, rng), at, sr, 0.15)
+                if half in (0, 4):
+                    place(y, burst("kick", sr, rng), at, sr, 0.8)
+                if half in (2, 6):
+                    place(y, burst("snare", sr, rng), at, sr, 0.5)
+        root, third, fifth = chord_notes(name)
+        for j in range(2):
+            at = t0 + 2 * j * pulse
+            place(y, tone(midi_hz(36 + root), 2 * pulse - 0.06, sr, 0.25), at, sr)
+            for k, pc in enumerate((root, third, fifth)):
+                place(y, tone(midi_hz(60 + pc), 2 * pulse - 0.06, sr, 0.1, 0.2), at, sr)
+                if k != 1:
+                    place(y, tone(midi_hz(72 + pc), 2 * pulse - 0.06, sr, 0.04, 0.2), at, sr)
+    return np.clip(y, -1, 1), {"bars": lead_in + 4 * pulse * np.arange(len(chords) + 1),
+                               "chords": list(chords)}

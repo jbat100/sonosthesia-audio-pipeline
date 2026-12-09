@@ -330,6 +330,68 @@ level at which a bar line starts a section.
 Descriptor metadata `structure`: `form` (the letters in order), `sections`,
 `phrases`, `drops`, `builds`, `source`.
 
+## Harmony
+
+Harmony is read from a chromagram: the energy of each of the twelve pitch
+classes, from the peaks of a long-window spectrum between 55 Hz and 2 kHz
+(window about 0.35 s), tuned to the track. With stems, the drum stem is left
+out. Keys come from correlation with the Krumhansl key profiles, chords from
+the 24 major and minor triads, each smoothed so that a single odd beat or
+bar does not change it.
+
+The metadata entry `harmony` has the key of the whole track (`key`, `tonic`
+0–11 with C = 0, `mode`), the next best guess (`alternative`) and how far
+ahead the key is of it (`keyConfidence`, a difference of correlations),
+`tuning` in fractions of a semitone, the mean `clarity`, and the number of
+keys and chords. Whether a key is major or minor is often a close call
+(relative and parallel keys share most of their notes): look at
+`keyConfidence`, and set the key in the [corrections](Corrections.md) file
+when you know it.
+
+Stream `harmony.chroma`, one frame per hop: 12 values, C first, each frame
+scaled so that its strongest pitch class is 1. Zero in silence. *Live: yes.*
+
+Stream `harmony.state`:
+
+| Signal | Range | Step | Meaning |
+| --- | --- | --- | --- |
+| `harmony.fifths` | 0–1 turns, wraps | frame | Where the sounding notes sit on the circle of fifths (C = 0, G = 1/12, D = 2/12 … F = 11/12): the angle of their centre. Moves a little with each chord, a lot with a change of key. Interpolation `wrap`. Holds its value in silence. |
+| `harmony.clarity` | 0–1 | beat | How much better the best triad fits than no pitch structure at all. Low on noise, clusters, dense distortion and unpitched passages; chords, keys and tension mean little there. |
+| `harmony.majorness` | −1–1 | beat | Major (positive) against minor (negative): the difference between the best major and the best minor key correlation over five beats. |
+| `harmony.tension` | 0–1 | beat | 0.6 × the share of the energy on notes foreign to the local key (full at 40 %) + 0.4 × the distance of the chord from the key on the circle of fifths. 0 on the chords of the key, high on foreign chords and on atonal material. |
+| `harmony.rate` | changes/bar | bar | Chord changes in the bar: the harmonic rhythm. |
+
+Event stream `harmony.key`, segments that cover the track: the local key.
+For each bar the eight bars on each side are considered, and the key of the
+whole track is preferred when it fits nearly as well. Label = the key
+(`C major`, `F# minor`).
+
+| Attribute | Meaning |
+| --- | --- |
+| `tonic` | 0–11, C = 0. |
+| `major` | 1 major, 0 minor. |
+| `fifths` | Place on the circle of fifths in turns; a minor key sits with its relative major. |
+| `confidence` | Mean correlation with the key profile over the segment. |
+
+Event stream `harmony.chords`, segments that cover the track, a chord
+decision per beat. Label = the chord (`C`, `F#m`, `N` for no chord).
+
+| Attribute | Meaning |
+| --- | --- |
+| `root` | 0–11, C = 0; −1 for no chord. |
+| `major` | 1 major, 0 minor; −1 for no chord. |
+| `bass` | Pitch class of the bass under the chord: from the pitch of the bass stem where there is one, else the strongest class below 260 Hz, which is rough. −1 if unknown. |
+| `fifths` | Place of the chord on the circle of fifths in turns. |
+| `confidence` | Mean clarity over the chord. |
+
+Only triads are named: a seventh or a suspended chord gets the nearest
+triad, and a power chord, which fits major and minor alike, takes the one
+that belongs to the key. The start of each segment is a chord change, so
+envelopes and "time since" work on it as on any event.
+
+Where no pulse was found (there is no metre map) the beat is taken as half a
+second and the bar as two seconds.
+
 ## Direction
 
 Detections that need the whole track. None of them is smoothed or shaped.
@@ -352,7 +414,8 @@ that follow are louder than the eight before by the most (at least 3 dB).
 
 `director.tension` (one frame per hop, 0–1): the mean of brightness and
 roughness, each normalised between its 1st and 99th percentile over the
-sounding part of the track.
+sounding part of the track, and of `harmony.tension`. The metadata entry
+`director` lists the parts used under `tension`.
 
 ## Cues
 

@@ -157,9 +157,11 @@ mean of loudness.
 | `baked.section.approach` | ramp over two bars that arrives on the next section, `ease_in` |
 | `baked.section.arrive` | envelope that peaks on each section start: one bar up, one bar down |
 | `baked.accent` | envelope on each accent of level 4 or 5, exponential decay over one beat |
+| `baked.chord.change` | envelope on each chord change, exponential decay over one beat |
+| `baked.harmony.tension` | gaussian mean of harmonic tension, 2 s, centred |
 
-The beat, bar, section and accent rows need a metre map (not `--profile
-fast`), the drum rows a drum stem. Recipes whose source is missing are
+The beat, bar, section, accent and harmony rows need a metre map (not
+`--profile fast`), the drum rows a drum stem. Recipes whose source is missing are
 skipped.
 
 Stem loudness responses share the range of the mix response, so they compare.

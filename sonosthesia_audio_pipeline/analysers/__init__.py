@@ -5,6 +5,7 @@ from .beats import BeatThis, LibrosaBeats
 from .director import Director
 from .drums import DrumHits
 from .features import Features
+from .harmony import Harmony
 from .layers import Layers
 from .metre import Metre
 from .onsets import Onsets
@@ -26,4 +27,5 @@ register(Layers(), profiles=MUSICAL)
 register(Rhythm(), profiles=MUSICAL)
 register(StemPitch(), profiles=MUSICAL)
 register(Structure(), profiles=MUSICAL)
+register(Harmony(), profiles=MUSICAL)
 register(Director(), profiles=MUSICAL)

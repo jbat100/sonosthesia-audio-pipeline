@@ -158,8 +158,11 @@ rewrites the file from the cache after editing recipes or corrections.
 
 - Structure: sections with repetition letters and roles, phrases, novelty,
   builds and drops; accents ranked over the track, climaxes, tension.
+- Harmony: chroma, key of the track and local keys, chords (major and minor
+  triads) with their bass note, position on the circle of fifths, clarity,
+  majorness, harmonic tension and harmonic rhythm.
 
-Not implemented yet: harmony, mood descriptors.
+Not implemented yet: mood descriptors.
 
 ## The format
 

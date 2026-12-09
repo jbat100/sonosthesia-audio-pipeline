@@ -97,6 +97,17 @@ An event of your own, written to the `cues` stream with the name as its
 label. Cues are applied when the file is written, so `bake` is enough after
 editing them.
 
+### `[harmony]`
+
+```toml
+[harmony]
+key = "D minor"     # or "F# major", "Bb minor", "Am"
+```
+
+The key of the track, when you know it. It is then the only key (no local
+keys are looked for), and chords and harmonic tension are read against it.
+The draft shows the key as found and the next best guess.
+
 ### Other entries
 
 `score = "Track.mid"` names a MIDI file, relative to the audio.

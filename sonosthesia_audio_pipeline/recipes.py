@@ -382,7 +382,7 @@ def _musical_preset() -> list:
 
 
 def _structure_preset() -> list:
-    """Responses to sections, phrases and accents. Skipped without them."""
+    """Responses to sections, phrases, accents and harmony. Skipped without them."""
     return [
         {"name": "baked.section.progress", "op": "proximity", "source": "structure.sections",
          "measure": "progress"},
@@ -396,6 +396,10 @@ def _structure_preset() -> list:
          "measure": "progress"},
         {"name": "baked.accent", "op": "envelope", "source": "director.accents", "min_level": 4,
          "decay": "1 beat", "decay_curve": "exponential"},
+        {"name": "baked.chord.change", "op": "envelope", "source": "harmony.chords",
+         "decay": "1 beat", "decay_curve": "exponential"},
+        {"name": "baked.harmony.tension", "op": "window", "source": "harmony.tension", "width": "2 s",
+         "alignment": "centred", "shape": "gaussian"},
     ]
 
 
