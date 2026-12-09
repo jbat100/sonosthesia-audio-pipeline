@@ -1,11 +1,14 @@
 # Sonosthesia Audio Pipeline: Next Iteration Proposal
 
-Status: proposal, 2026-12-08. Nothing here is implemented.
+Status: design, revised 2026-12-09 with the decisions in
+[section 12](#12-decisions). Nothing in it is implemented. Version 2.2.0
+(the XAS v1 line) was published on 2026-12-09 and is parked on
+`release/2.2`; this work happens on `dev`.
 
-This document proposes what `sonosthesia_audio_pipeline` should extract
+This document sets out what `sonosthesia_audio_pipeline` should extract
 next, how to extract it with open-source Python tools, how the `.xas`
 format must change to carry it, and how engines consume it. It ends with a
-phased roadmap and the decisions that are yours to make.
+phased roadmap, the risks and the decisions taken.
 
 ## Contents
 
@@ -20,7 +23,7 @@ phased roadmap and the decisions that are yours to make.
 9. [Validation](#9-validation)
 10. [Roadmap](#10-roadmap)
 11. [Risks](#11-risks)
-12. [Decisions needed](#12-decisions-needed)
+12. [Decisions](#12-decisions)
 13. [Appendix A: signal vocabulary](#appendix-a-signal-vocabulary)
 14. [Appendix B: sources](#appendix-b-sources)
 
@@ -31,34 +34,55 @@ onset peaks. That is enough to make geometry pulse, but it says nothing
 about where the music is in the bar, what is playing, or where the song is
 going.
 
-The proposal has six parts.
+The design has seven parts.
 
-1. **Musical time becomes a coordinate.** Beats, downbeats, tempo and bar
-   positions let visuals be authored in beats and bars, not seconds. This
-   is the largest gain for the least risk and comes first.
-2. **Stems become the unit of meaning.** Source separation already exists
+1. **Musical time becomes a coordinate.** Pulses, beats, bars and tempo
+   let visuals be authored in musical time, not seconds. It must work
+   for steady electronic music and for music whose metre changes from bar
+   to bar (progressive rock, mathcore, technical death metal). Metre is
+   therefore a property of each bar, and the design degrades through
+   levels: when bars are uncertain the pulse is still usable. This comes
+   first.
+2. **Scores guide or replace estimation when they exist.** A MIDI file
+   gives exact bars, time signatures and notes, but its timing rarely
+   matches the audio exactly. Its bar and tempo sequence is useful even
+   when misaligned: the score supplies the counting and the audio
+   supplies the timing. Notes and hits are transferred only where a tight
+   alignment holds (section 5.5).
+3. **Stems become the unit of meaning.** Source separation already exists
    in the tool. Analysing stems turns "energy at 60 Hz" into "kick", "bass
    note", "vocal present". Simple DSP on a stem often beats a complex model
    on the mix.
-3. **Offline analysis exploits what live analysis cannot.** A baked file
-   knows the future. It can say "the chorus starts in two bars", smooth
-   without lag, and rank the ten most important moments of a track. These
-   derived "director" signals are the differentiator.
-4. **A stable, normalised vocabulary.** Signals get canonical names,
+4. **Offline analysis exploits what live analysis cannot.** A baked file
+   knows the future. It can say "the chorus starts in two bars", let a
+   consumer smooth without lag, and rank the ten most important moments
+   of a track. These "director" signals are the differentiator.
+   By default the file stores facts only. Smoothing, envelopes, ramps
+   and anticipation are applied by the consumer with its own parameters,
+   so one signal can drive several targets through different shaping.
+   The same responses can also be baked into the file, opt-in and
+   configured at analysis time, so that a simple reader needs none of
+   that machinery (sections 5.6 and 7.5).
+5. **A stable, normalised vocabulary.** Signals get canonical names,
    declared ranges and confidence, so a control graph written for one
    track works on another.
-5. **A two-stage, tiered pipeline.** Expensive analysers write cached
-   artifacts; a cheap bake step merges them with human corrections and
-   writes `.xas`. Every capability has a permissively licensed baseline;
-   heavier or non-commercially licensed models are opt-in.
-6. **XAS version 2.** The container (header, chunks, index) stays. Streams
-   become descriptor-driven instead of two hard-coded layouts, with three
-   stream semantics: continuous, event and segment.
+6. **A two-stage, tiered pipeline with two licence modes.** Expensive
+   analysers write cached artifacts; a cheap bake step merges them with
+   human corrections and writes `.xas`. The default mode uses only
+   commercially usable code and models. One switch enables every model
+   (section 6.4).
+7. **XAS version 2, one file per track.** The container (header, chunks,
+   index) stays. Streams become descriptor-driven instead of two
+   hard-coded layouts, with three stream semantics: continuous, event and
+   segment. The mix and all stems share one file.
 
 The recommended core stack is librosa, scipy, Demucs (already used), Beat
-This! for beats and downbeats, and ONNX Runtime for small pitch and note
-models. Essentia and madmom are not recommended as dependencies; section 6
-explains why.
+This! for beats and downbeats, `synctoolbox` or librosa for score
+alignment, and ONNX Runtime for small pitch and note models. Essentia and
+madmom are not recommended as dependencies; section 6 explains why.
+
+After foundations and musical time, the order of work is stems, then
+structure, then harmony, then semantics.
 
 ## 2. Where the system is today
 
@@ -118,22 +142,24 @@ quality of the data already shipped.
 
 ## 3. What real-time control needs from analysis
 
-Eight principles drive the rest of the proposal.
+Ten principles drive the rest of the design.
 
 **P1. Musical time is a coordinate, not an event list.** A visual artist
 thinks "one rotation per bar" or "open over the last four bars". That needs
-a continuous musical position (beat, bar, phrase), not just beat triggers.
+a continuous musical position (pulse, beat, bar, phrase), not just beat
+triggers.
 
 **P2. Use the future.** A live analyser reacts after the fact. A baked
-analysis can anticipate: time to the next downbeat, a ramp into the next
-section, an envelope whose attack ends exactly on the hit. Any signal
-that needs foresight should be baked by the pipeline, because the engine
-frame only looks backwards.
+file contains what happens next, so a consumer can know the time to the
+next downbeat, start a ramp before a section change, or make an attack
+end exactly on a hit. The file supplies the facts (when the next event
+is); the consumer supplies the shape (P10).
 
-**P3. Smooth without lag.** Offline filters can be zero-phase. A slow
-"energy" curve computed with a centred window follows the music without
-the delay that a real-time smoother adds. The pipeline should ship a few
-timescales of each key envelope.
+**P3. Smooth without lag.** A real-time smoother delays what it smooths.
+A reader of a seekable file can average over a window centred on the
+playhead, which follows the music with no delay. This is a capability of
+the reader, with the window chosen by the consumer. The file ships
+smoothed copies only when asked to (P10).
 
 **P4. Portability across tracks.** A control graph should not need
 retuning per song. That requires canonical names, declared units and
@@ -156,6 +182,35 @@ file lets the author fix what matters (section 5.4).
 **P8. Stability beats resolution.** A chord label that flickers every
 100 ms is worse than none. Categorical results are smoothed offline with a
 minimum duration, and snapped to the beat grid where that makes sense.
+This concerns the correctness of labels. It is not response shaping, so
+it does not conflict with P10.
+
+**P9. Degrade by level, not all at once.** Musical time has levels: pulse,
+beat, bar, phrase. In a 4/4 dance track all four are easy. In a mathcore
+track the pulse is still clear when the bar is not. Each level carries its
+own confidence, a graph can bind to the deepest level it trusts, and no
+level assumes a fixed metre.
+
+**P10. The file stores facts; responses are the author's, wherever they
+are computed.** How fast a light fades after a kick, how long a camera
+eases into a chorus, and how heavily a loudness curve is smoothed are
+artistic choices. They differ per target: the same kick may flash one
+object sharply and swell another slowly. So the analysis never chooses
+envelope, smoothing or ramp parameters on its own. The file holds
+measurements and detections at analysis resolution, and there are two
+ways to shape them, which can be mixed:
+
+- **In the consumer**, with full control: each signal passes through the
+  consumer's own configurable envelopes and filters, as many times as it
+  has targets (section 8.1).
+- **Baked into the file, opt-in**: the author lists the responses wanted
+  as recipes with explicit parameters, and the pipeline writes them as
+  extra signals beside the facts. A reader then only has to sample them
+  (sections 5.6 and 7.5).
+
+Both use one definition of each operation, so a baked response equals
+what a full reader would compute from the facts with the same
+parameters.
 
 ## 4. Catalogue of musical information
 
@@ -172,8 +227,8 @@ signal (mix and each stem).
 
 | Descriptor | Use in control | Method |
 | --- | --- | --- |
-| Loudness, momentary and short-term (LUFS) | Perceptual level; better than RMS for intensity | K-weighting filter and 400 ms / 3 s windows per ITU-R BS.1770. `pyloudnorm` supplies the filter and integrated loudness |
-| Envelope at three timescales (about 20 ms, 250 ms, 4 s) | Fast for flicker, medium for pulse, slow for scene intensity | Zero-phase smoothing of the loudness envelope |
+| Loudness per frame | Perceptual level; better than RMS for intensity. The consumer picks the timescale: short for flicker, a beat for pulse, seconds for scene intensity | K-weighted mean square per analysis frame (the weighting of ITU-R BS.1770), with no further windowing. Integrated loudness goes in the descriptor. `pyloudnorm` supplies the filter |
+| Peak level per frame | With loudness, gives crest (punch versus wall of sound) at any timescale | Maximum absolute sample per frame |
 | Band energies, contiguous (sub, bass, low-mid, mid, high-mid, presence, air) | Frequency-to-space mapping | Sum STFT power per band; no filters, no delay |
 | Mel spectrum, 16-32 bands | Spectrum bars, textures for shaders | `librosa.feature.melspectrogram`, quantised to 8 bits |
 | Brightness (centroid), spread, rolloff | Colour temperature, sharpness | `librosa.feature.spectral_*` |
@@ -182,8 +237,12 @@ signal (mix and each stem).
 | Percussive / harmonic ratio | Blend between rhythmic and sustained visual behaviour | Median-filter separation (`librosa.decompose.hpss`) |
 | Stereo width, balance, per-band balance | Spatial placement and spread | Mid/side energy ratio; left/right difference |
 | Roughness (sensory dissonance) | Tension, distortion amount | Pairwise spectral peak model (Plomp-Levelt / Sethares); own implementation |
-| Onset density | Busyness; drives particle rates | Onsets per second in a sliding window |
-| Dynamic range / crest | Punch versus wall of sound | Peak over RMS in a window |
+
+Every value here is per analysis frame, unsmoothed (P10). Quantities that
+only exist over a window are computed by the consumer or baked on
+request (section 5.6): onset density is a rate taken over the onset
+events, crest is peak over loudness, and a slow "energy" curve is
+loudness through a wide centred window.
 
 Reliability: high. These are measurements, not inferences.
 
@@ -193,6 +252,7 @@ Reliability: high. These are measurements, not inferences.
 | --- | --- | --- |
 | Onsets, per band and per stem | Strength (absolute and normalised), attack time, decay time, brightness at onset | SuperFlux-style onset strength (`librosa.onset.onset_strength` with `lag` and `max_size`), per band from the shared STFT |
 | Drum hits | Class (kick, snare, hat, tom, cymbal), velocity | Tier A: band-limited onsets on the drum stem (kick below 120 Hz, snare 150-250 Hz with broadband noise, hats above 7 kHz). Tier B: a transcription model (section 6) |
+| Kick rate, blast state | Continuous hits per second; segment state for blast beats | Instantaneous rate, the inverse of the interval between neighbouring hits, with no window; alternating kick and snare at pulse rate |
 | Bass notes | Pitch, duration, velocity | Monophonic pitch tracking on the bass stem, then note segmentation |
 | Vocal melody | Continuous pitch and voicing; note events | Pitch tracker on the vocal stem |
 | Polyphonic notes | Pitch, duration, velocity | Basic Pitch on the "other" stem (and guitar or piano stems with a six-stem model) |
@@ -200,62 +260,160 @@ Reliability: high. These are measurements, not inferences.
 
 Decay time fixes issue 5: an event's duration becomes "until the
 envelope falls 20 dB below its peak or the next onset arrives", which is
-what a visual sustain wants.
+how long the sound lasted. Attack and decay times are measurements of the
+sound. They do not prescribe an envelope: a consumer may use them to
+scale its own envelope, or ignore them (P10).
 
 Layer entrances are an arrangement-level signal that authors rarely get:
 "the bass comes in" is a natural moment to add an object or a light.
 
+When an aligned score exists (section 5.5), its notes and drum hits
+replace these estimates and the estimates serve as a cross-check.
+
 Reliability: onsets high; drum hits high for kick and snare on a clean
 drum stem, lower for hats and toms; bass and vocal pitch good on stems;
 polyphonic notes moderate, best used as texture and not as a score.
+Everything stem-based is only as good as the separation, which I expect to
+be weaker on dense, heavily distorted mixes than on the pop and electronic
+material these models are usually judged on. That needs measuring on your
+music (section 9).
 
 ### 4.3 Layer 2: metre and rhythm
 
-This layer is the first priority.
+This layer is the first priority. It has two very different targets:
+electronic music with one tempo and one metre for the whole track, and
+progressive rock, mathcore and technical death metal, where the metre can
+change every bar, tempos jump, and the kick drum may play sixteen notes a
+second.
+
+#### The model: pulse, beat, bar
+
+| Level | Meaning | Example: 7/8 |
+| --- | --- | --- |
+| Pulse | The fastest regular subdivision that the metre counts | Each eighth note |
+| Beat | What a listener taps; a group of pulses, not always of equal length | Three beats grouped 2+2+3 |
+| Bar | One metrical cycle | 7 pulses |
+| Phrase | A group of bars | Four bars |
+
+Three consequences follow.
+
+- **Metre belongs to the bar.** There is no track-level or region-level
+  time signature. Each bar record states its own pulse count, pulse unit
+  and grouping. A metre change is two consecutive bars with different
+  values. A track in constant 4/4 is the special case where all bars are
+  equal.
+- **Beats may be unequal.** In 7/8 grouped 2+2+3 the third beat is
+  longer. Nothing in the format or the readers assumes equal beats.
+- **The pulse is the level to trust.** In odd metres the choice of beat
+  is partly interpretation, while the pulse is usually unambiguous.
+  Pulse-synchronous features (patterns, chroma, self-similarity) are
+  therefore the basis of the later layers.
+
+#### What is exported
 
 | Item | Form | Notes |
 | --- | --- | --- |
-| Beats | Events: beat index, position in bar, bar index, confidence | Beat This! (section 6) |
-| Downbeats | Events, and the bar index on each beat | Same model |
-| Tempo | Segment stream (stable tempo regions) and continuous BPM | Derived from beat intervals |
-| Beats per bar | Segment stream | Mode of beats between downbeats, per region |
-| Beat position, bar position | Continuous, monotonic (see below) | Interpolated from beat times |
-| Phrase position | Continuous; phrases of 4, 8 or 16 bars | Bars grouped from section starts (layer 4) |
+| Bars | Segment stream: pulse count, pulse unit, grouping, tempo, index in phrase, confidence | One record per bar. This is the metre map |
+| Beats | Events: index in bar, length in pulses, bar index, confidence | |
+| `pulse.position`, `beat.position`, `bar.position` | Continuous, monotonic | See below |
+| `phrase.position` | Continuous, monotonic | From structure (layer 4) |
+| Tempo | Continuous, in pulses and in beats per minute; segment stream of stable regions | |
+| Feel | Segment stream: normal, half-time, double-time | The tapped level relative to the pulse. A breakdown is often half-time at an unchanged tempo |
+| Confidence | Continuous, one per level | P9 |
 | Subdivision feel | Per region: straight, swung, triplet; swing ratio | Histogram of onset positions within the beat |
-| Onset metrical position | Attribute on every onset and drum hit: sixteenth index in bar, metrical weight | Quantise onset time against the grid |
-| Bar pattern | Per bar, a 16-step pattern per drum class | From drum hits and the grid |
-| Fill and variation | Events: a bar whose pattern departs from the running pattern | Pattern distance; fills cluster before section boundaries |
+| Metrical position | Attribute on every onset and drum hit: pulse index in bar, metrical weight | |
+| Bar pattern | Per bar and drum class, one step per pulse subdivision | Needs drum hits (layer 1) |
+| Fill and variation | Events: a bar whose pattern departs from the running pattern | Fills cluster before section boundaries |
 | Syncopation, rhythmic density | Continuous per bar | From the bar pattern |
+| Cycle position per stem | Continuous, monotonic | Exploratory; see "polymetre" |
 
-Three design points.
+**Positions are stored monotonic and piecewise linear.** `bar.position`
+rises by exactly 1 over each bar, whatever its length or metre.
+`beat.position` rises by 1 over each beat and `pulse.position` by 1 over
+each pulse. Phase is the fractional part, taken by the reader. A stored
+sawtooth would interpolate wrongly across each wrap; a monotonic position
+interpolates correctly with the linear interpolation the format already
+has. Because each position is defined by the event times of its own
+level, "one rotation per bar" stays correct through a bar of 4/4 followed
+by a bar of 11/8.
 
-**Positions are stored monotonic.** `beat.position` counts beats from the
-first downbeat as a rising float (0, 0.5, 1, 1.5, ...). Phase is its
-fractional part, taken by the reader. A stored sawtooth phase would
-interpolate wrongly across each wrap; a monotonic position interpolates
-correctly with the linear interpolation the format already has.
+**Metrical weight** gives every event a level: any onset (0), on a pulse
+(1), on a beat (2), on a downbeat (3), phrase start (4), section start
+(5). A consumer can ask for "events of level 3 and above" without
+building that logic in a graph.
 
-**Fit a rigid grid when the music has one.** Most electronic and
-click-tracked music has a constant tempo. Raw tracker output is quantised
-to the tracker's frame rate and can jitter by 10-20 ms per beat, which is
-visible in beat-locked motion. If a
-least-squares constant-tempo grid fits the detected beats within a small
-residual, the pipeline should emit the fitted grid and record the
-residual. Tempo-varying music keeps the tracked beats.
+#### Sources of the metre map, in order of trust
 
-**Report "beats per bar", not a full time signature.** Audio cannot
-reliably tell 6/8 from 3/4 or from 4/4 with triplets. The pipeline
-reports beats per bar plus the subdivision feel, and the correction file
-can state a notated time signature for display.
+1. **A score**: MIDI with time-signature and tempo events (section 5.5).
+   The score gives the counting (how many pulses in each bar, where the
+   tempo changes) and the audio gives the timing. This works even when
+   the file is misaligned with the audio, or contains no notes.
+2. **The corrections file** (section 5.4): a metre map written by hand,
+   or patches to an estimated one. It is applied the same way: counting
+   from the file, timing from the audio.
+3. **Estimation from audio**, described next. Its pulse and tempo steps
+   also serve sources 1 and 2.
 
-Metrical weight gives every event a level: any onset (0), on a beat (1),
-on a downbeat (2), phrase start (3), section start (4). A consumer can
-then ask for "events of level 2 and above" without building that logic
-in a graph.
+For the extreme genres, expect to need source 1 or 2 for a trustworthy
+bar level. I know of no open model that tracks downbeats reliably through
+bar-by-bar metre changes. Estimation should still give a good pulse and
+tempo there, and a bar level whose confidence is honest.
 
-Reliability: beats high on music with drums; downbeats good in 4/4 and
-weaker elsewhere; tempo octave (half or double) is the classic failure and
-the main reason for the correction file.
+#### Estimation from audio
+
+1. **Beat and downbeat activations** from Beat This! (section 6), run on
+   the mix and on the drum stem, keeping both.
+2. **Pulse.** Find the pulse period from onset positions between tracked
+   beats, on the drum stem where there is one. This also shows which
+   metrical level the tracker locked onto, which is the half-time or
+   double-time error.
+3. **Tempo regions.** Detect change points in the pulse period. Tempo is
+   piecewise: constant within a region, free to jump between regions.
+4. **Grid fit per region.** Raw tracker output is quantised to the
+   tracker's frame rate and can jitter by 10-20 ms per beat, which is
+   visible in beat-locked motion. Where the pulses of a region fit a
+   constant-tempo line within a small residual, the fitted times replace
+   the tracked ones and the residual is recorded. A whole electronic
+   track is usually one region and gets one rigid grid. A played or
+   tempo-ramped passage keeps its tracked times.
+5. **Bars from downbeats.** Count pulses between consecutive downbeats.
+   This gives a per-bar pulse count with no assumption about which counts
+   are allowed.
+6. **Bars from repetition** (exploratory). In riff-based music the bar is
+   defined by what repeats. The repetition period, measured in pulses on
+   pulse-synchronous features of the drum pattern and of the guitar and
+   bass chroma, gives the cycle length even when it is 7, 11 or 23
+   pulses. Change points in that period mark metre changes. This is my
+   own proposal for these genres, not an established method, and needs a
+   prototype before anything depends on it.
+7. **Reconcile and score.** Combine steps 5 and 6 with accent cues (crash
+   cymbal and kick on the first pulse, chord changes). Smooth the result
+   so that an isolated odd bar needs evidence. Write a confidence per
+   bar.
+
+**Grouping and notation.** Audio gives the pulse count of a bar and, from
+accents, a plausible grouping. It cannot reliably tell 6/8 from 3/4, or
+7/8 from 7/4. The pipeline reports pulse count and grouping. The notated
+time signature comes from a score or the corrections file and is used for
+display.
+
+**Polymetre.** Some of this music layers cycles: a guitar figure 23
+sixteenths long over drums that mark 4/4. One bar level cannot represent
+both. Step 6, run per stem, yields a cycle length for each stem, and a
+per-stem `cycle.position` gives each layer its own clock. One visual can
+then follow the riff while another follows the cymbals. This is
+exploratory and depends on the quality of the stems.
+
+**Extreme tempi.** Blast beats and double-kick runs place onsets 40-60 ms
+apart. Onset detection on the drum stem needs a shorter hop (256 samples
+or less) and narrower peak-picking windows than the defaults. At these
+rates the rate matters more than the individual hit, which is why layer 1
+exports `drums.kick.rate` and a blast state.
+
+Reliability: pulse and tempo high whenever there are drums. Beats high in
+simple metres and partly interpretation in odd ones. Bars good in steady
+4/4, and weak under frequent metre changes unless a score or corrections
+are supplied.
 
 ### 4.4 Layer 3: harmony and melody
 
@@ -275,9 +433,19 @@ Mapped to hue, harmonically close chords get close colours and a
 modulation becomes a visible colour shift. It is an angular value, so the
 format needs a wrap-aware interpolation mode (section 7.3).
 
+**Distorted, downtuned and atonal music.** Chord recognition assumes
+clear triads. On heavily distorted or atonal riffs its labels mean
+little. For that material the useful harmonic signals are the bass-stem
+pitch (the root motion of the riff), chroma, roughness, and a
+`harmony.clarity` value: how strongly any key or chord fits at that
+moment. Clarity tells a graph when the other harmonic signals can be
+trusted. Pitch trackers need their lower limit set for low tunings, to
+about 30 Hz or below for bass.
+
 Reliability: chroma high; global key good; simple chords good on pop and
-rock, weaker on jazz and dense electronic textures; local key and tension
-moderate. Treat tension as an expressive control, not a measurement.
+rock, weaker on jazz and dense electronic textures, poor on extreme
+metal; local key and tension moderate. Treat tension as an expressive
+control, not a measurement.
 
 ### 4.5 Layer 4: structure
 
@@ -296,13 +464,26 @@ more useful. "This is the third occurrence of section B" lets a visual
 return to the same look each time the chorus comes back, whether or not
 the model called it a chorus. Both are exported.
 
-Build and drop detection matters for electronic music, where "verse" and
-"chorus" mean little. It is heuristic and should be validated on the
-music you actually use.
+**Label sets follow the genre.** The profile selects which functional
+labels are attempted:
+
+| Set | Labels | Main cues |
+| --- | --- | --- |
+| Song | intro, verse, chorus, bridge, solo, outro | Repetition, vocal activity, energy |
+| Electronic | intro, build, drop, breakdown, outro | Rising brightness and onset density with a thinning low end, then a jump in low-band loudness |
+| Riff-based (progressive, extreme metal) | Repetition labels plus states: breakdown, blast section, clean or ambient interlude, solo | Half-time feel and sparse low-register hits; blast state; low roughness; a sustained high-register lead line |
+
+In riff-based music a change of metre or tempo is itself a strong
+boundary cue, so the metre map (layer 2) feeds the boundary detector.
+Sections there are often short and many; the repetition label and the
+section intensity carry most of the value.
+
+All of these heuristics should be validated on the music you actually
+use.
 
 Reliability: boundaries good (within a bar, once snapped to downbeats);
 repetition labels good; functional labels moderate; builds and drops good
-on EDM, meaningless elsewhere.
+on EDM; the riff-based states are untested proposals.
 
 ### 4.6 Layer 5: semantics and affect
 
@@ -343,26 +524,54 @@ could drive mouth shapes on imported models; that is a later extension.
 
 ### 4.7 Layer 6: director signals
 
-These are derived from the layers above and exist only because the
-analysis is offline. They are the reason to bake.
+These exist only because the analysis is offline. Following P10 they come
+in three groups. The first is always stored. The second and third are
+computed by a full reader, and can be baked into the file on request for
+readers that do not compute them (section 5.6).
+
+**Always stored: detections that need the whole track.**
 
 | Signal | Form | Definition |
 | --- | --- | --- |
-| Time to next | Continuous, seconds and beats | Time until the next beat, downbeat, phrase and section |
-| Approach ramps | Continuous 0 to 1 | Rises over the last N beats or bars before a boundary; one per boundary type |
-| Section progress | Continuous 0 to 1 | Position within the current section and phrase |
-| Energy arc | Continuous, very slow | Track-normalised intensity with a 10-20 s centred window |
-| Climax | Events, ranked | The few largest sustained rises in the energy arc |
 | Accent | Events with a level 0 to 5 | Onsets ranked by metrical weight and strength; level 5 is a handful per track |
-| Tension and release | Continuous | Combination of harmonic tension, rising brightness, onset density and loudness trend; release at drops and cadences |
-| Layer count | Continuous | Number of active stems |
-| Anticipated envelopes | Continuous | An attack-decay envelope per event class whose peak, not its start, coincides with the event |
+| Climax | Events, ranked | The few largest sustained rises in loudness over the track |
+| Section intensity | Attribute on each section | Rank of the section's mean loudness among sections |
+| Bar and phrase statistics | Attributes on bar and phrase records | Mean and peak loudness over the unit. The window is the musical unit, not a chosen time constant |
+| Layer count | Continuous, stepped | Number of active stems |
+| Tension | Continuous, per frame | Combination of harmonic tension, brightness and roughness. Its components are also available separately |
 
-Anticipated envelopes solve a real problem. In the control graph, events
-are stamped at or before the frame time, so an envelope can only start
-when the hit arrives. A motion that should *arrive* on the downbeat must
-start earlier. The pipeline can bake a ramp that ends on the event, which
-needs no change to the event contract in the engine.
+**Proximity: parameter-free facts about what is near.** A full reader
+computes these on demand from the event and segment streams, for every
+such stream. They can be baked for chosen streams.
+
+| Signal | Form | Definition |
+| --- | --- | --- |
+| Time since previous, time until next | Continuous, in seconds and in pulses, beats or bars | For any event stream or segment boundary: beats, downbeats, kicks, sections |
+| Previous and next record | Attributes and label | Strength of the next kick; label of the next section |
+| Progress | Continuous 0 to 1 | Position within the current segment: section, phrase, chord |
+
+**Responses: everything with a parameter.** The author sets the
+parameters, either in the consumer or in a bake recipe.
+
+| Response | Built from | Recipe operation |
+| --- | --- | --- |
+| Smoothing at any timescale, causal or zero-lag | A continuous signal through a window | `window` |
+| Energy arc | Loudness through a wide centred window | `window` |
+| Onset density | Events counted over a window | `rate` |
+| Crest | Peak minus loudness, each through a window | `window`, `difference` |
+| Attack and decay envelopes | Events through an envelope | `envelope` |
+| Approach ramp into a boundary | Time until next, through a curve of a chosen length | `approach` |
+| Anticipated envelope, peaking on the hit | An envelope whose attack is placed before the event | `envelope` with a lead |
+| Build-up and release | Slope of tension or loudness over a window | `window` with the slope statistic |
+
+Anticipation solves a real problem. In the control graph, events are
+stamped at or before the frame time, so an envelope can only start when
+the hit arrives. A motion that should *arrive* on the downbeat must start
+earlier. "Time until the next downbeat" is a fact; the author decides
+that the motion starts 300 ms before, or one beat before, and with what
+curve. Two targets can use different lead times from the same events,
+whether the two responses are computed in the consumer or baked as two
+signals.
 
 ## 5. Pipeline architecture
 
@@ -375,9 +584,13 @@ flowchart LR
     B --> D[Analysers]
     C --> D
     U[User inputs<br/>stems, MIDI, lyrics] --> D
+    U --> AL[Score alignment<br/>score time to audio time]
+    B --> AL
+    AL --> E
     D --> E[Artifact cache<br/>one per analyser]
     E --> F[Derivation<br/>grid, normalisation,<br/>director signals]
     O[Corrections file] --> F
+    R[Response recipes<br/>optional] --> F
     F --> G[Writers<br/>.xas, .json, .mid, labels]
 ```
 
@@ -402,6 +615,7 @@ class Analyser(Protocol):
     version: str         # bump to invalidate cached artifacts
     requires: set[str]   # {"audio.mix"} or {"stem.drums", "grid"}
     provides: set[str]   # {"beats", "downbeats"}
+    licence: str         # "permissive", "noncommercial" or "copyleft"
 
     def available(self) -> bool: ...          # optional dependency present?
     def run(self, ctx: Context) -> list[Track]: ...
@@ -409,6 +623,12 @@ class Analyser(Protocol):
 
 Several analysers can provide the same capability. Configuration picks
 one, with a fallback order, for example `beats: [beat_this, librosa]`.
+The licence mode (section 6.4) filters the list before the order is
+applied.
+
+Analysers are discovered through Python entry points, so one can live in
+a separate package. That is how code under a copyleft licence stays out
+of this MIT package.
 
 ### 5.3 Internal track model
 
@@ -425,59 +645,278 @@ nothing else knows the file format.
 This replaces the lists of dictionaries built frame by frame in
 `run_audio_analysis`.
 
-### 5.4 Corrections and ground truth
+### 5.4 Corrections
 
-Analysis will be wrong sometimes. Two mechanisms keep the author in
-control.
-
-**A corrections file** sits beside the audio (`Track.xan.toml`) and is
-applied at bake time:
+Analysis will be wrong sometimes. A corrections file sits beside the
+audio (`Track.xan.toml`) and is applied at bake time:
 
 ```toml
 [tempo]
 scale = 0.5              # tracker found double time
-downbeat_shift = 1       # bar starts one beat later
-beats_per_bar = 4
-time_signature = "4/4"   # display only
+downbeat_shift = 1       # bars start one pulse later
+
+[[meter]]                # a metre map, or a patch to the estimated one
+from_bar = 1
+pattern = "4/4"          # repeats until the next entry
+
+[[meter]]
+from_bar = 33
+pattern = "7/8 7/8 7/8 4/4"
+grouping = { "7/8" = "2+2+3" }
+
+[[anchor]]               # pin a bar to a time where the grid drifts
+bar = 33
+time = 71.482
 
 [[section]]              # replace or relabel
 start_bar = 17
 label = "chorus"
 
 [[cue]]                  # author-defined events
-bar = 33
+bar = 49
 name = "lights_out"
 
 [axes]                   # custom semantic axes (layer 5)
 warmth = ["cold, sterile, digital", "warm, organic, analog"]
 ```
 
-Corrections are expressed in bars and beats where possible, so they stay
-valid when the beat grid is refined.
+Corrections are expressed in bars where possible, so they stay valid when
+the grid is refined. The `corrections` command writes the estimated metre
+map and sections in this form, so correcting a track means editing a
+draft.
 
-**Ground truth replaces estimation.** If the author has the project, the
-pipeline should accept:
+### 5.5 Scores and alignment
 
-- stems, skipping separation (your playground already loads a drums
-  stem);
-- a MIDI file, taking tempo map, time signature, markers and notes
-  directly;
-- a lyrics text file, switching from recognition to forced alignment;
-- a stated BPM and first-downbeat time.
+When a MIDI file exists it is better than any estimate. Tempo and
+time-signature events give exact bars, note tracks give exact notes and
+drum hits, and markers give sections. You expect to have one often, but
+without a guarantee that its start, end or tempo match the audio. The
+pipeline therefore never trusts MIDI time directly.
 
-A MIDI tempo map is exact where a beat tracker is approximate. For music
-you produce yourself this path will give the best results of anything in
-this document.
+A score carries two kinds of content, and they need very different
+alignment quality:
 
-### 5.5 Profiles, packaging and provenance
+| Content | Examples | Alignment needed |
+| --- | --- | --- |
+| Counting | The sequence of bars and their time signatures; where tempo changes and by what ratio; nominal tempo; bar numbers of markers | Loose. Order matters, exact times do not |
+| Timing | Note onsets, drum hits, lyric events | Tight, to within a few tens of milliseconds |
+
+The counting is the part estimation finds hardest, and it survives a
+misaligned file. So the pipeline uses a score in two ways. It always
+tries to use the counting (score-guided metre, below). It transfers the
+timing only where a tight alignment holds (the three levels after that).
+
+#### Score-guided metre
+
+The audio supplies the timing, as estimated pulses (section 4.3, steps
+1-4). The score supplies the counting. Combining them does not need the
+two to line up precisely.
+
+1. **Resolve the pulse level.** The score's nominal tempo says which
+   audio periodicity is the pulse, which removes the half-time or
+   double-time error.
+2. **Guide tempo regions.** The score says a tempo change is expected
+   near bar 33 and by what ratio. The change-point detector searches
+   around that place for that ratio. The actual tempo still comes from
+   the audio, since a played recording rarely matches the nominal value.
+3. **Lay the bar sequence onto the pulses.** Express the score as a list
+   of bar lengths in pulses (8, 8, 7, 7, 7, 8, ...). Fit that list to the
+   audio pulse sequence by dynamic programming over pulse counts. The
+   cost at each candidate bar line comes from the downbeat activation and
+   accent cues. A small penalty allows a skipped or repeated bar where
+   the recording departs from the score.
+4. **Report.** Bars placed this way are marked `score-guided`, with a
+   confidence from the fit.
+
+Step 3 matches order, not time, so it tolerates an offset, a tempo that
+is a few percent off, and drift that would defeat a direct transfer of
+bar times. A rough alignment (within about half a bar) is enough to seed
+it, and a known first downbeat is enough without one. These tolerances
+are design intentions; the synthetic tests in section 9 measure them.
+
+This is also the only route for a MIDI file that holds a tempo and
+time-signature track and no notes. Such a file gives note-based alignment
+nothing to work with, yet it contains exactly the information needed
+here.
+
+#### Tight alignment for timing content
+
+The pipeline computes a map from score time to audio time, measures how
+well the map holds, and transfers notes, hits and events through it.
+
+**Three alignment levels, tried in order.** Each is accepted only if its
+residual is small.
+
+| Level | Assumes | Method | Typical case |
+| --- | --- | --- | --- |
+| Offset | Same tempo map, unknown start | Cross-correlate the MIDI onset pattern with the audio onset envelope | MIDI exported from the project that produced the audio, with different leading silence |
+| Offset and scale | Same performance, slightly different speed | Fit an offset and a tempo factor, globally or per tempo region | Rendering differences; a tab entered at a nominal tempo |
+| Warp | Same notes, different timing | Dynamic time warping between audio chroma and chroma computed from the MIDI notes, refined with onset features | A transcription or tab of a played recording |
+
+The third level is the general music-synchronisation problem.
+`synctoolbox` (MIT) implements a memory-efficient multi-resolution DTW
+for it and documents audio-to-score synchronisation.
+`librosa.sequence.dtw` is the fallback with no new dependency. Chroma for
+the MIDI side is computed from the note list, so no synthesis is needed.
+
+**Stems sharpen the alignment.** The MIDI drum track against drum-stem
+onsets gives timing. The MIDI bass track against bass-stem pitch gives a
+check on pitch. Aligning per stem also exposes MIDI tracks that
+correspond to nothing in the audio.
+
+**Refinement.** After alignment, each score pulse is snapped to the
+nearest strong audio onset within a tolerance of about 30 ms. This
+removes the residual of the warp and makes the final times as precise as
+the audio allows.
+
+**Mismatched structure.** A score may lack a repeat, an intro or an
+ending, or contain bars the recording does not. Subsequence DTW handles
+extra material at either end. A jump in the middle shows up as a stretch
+of high alignment cost. The pipeline does not try to repair it: it marks
+the span as unaligned and reports it. Notes and hits there come from
+audio estimation. The metre map does not fall back, because score-guided
+metre does not depend on the tight alignment.
+
+**Outputs.**
+
+- A warp map from score pulses to audio ticks, cached as an artifact.
+- An `alignment.confidence` continuous signal, and an alignment report in
+  `inspect`: level reached, residual, unaligned spans.
+- Everything the score carries, in audio time: the metre map and tempo;
+  notes per track, mapped to stems by track name, channel 10 and General
+  MIDI programme; drum hits by General MIDI note; markers as sections or
+  cues; lyric events.
+- A source recorded per stream: `score-aligned` (timing transferred
+  through a tight alignment), `score-guided` (counting from the score,
+  timing from the audio) or `estimated`.
+
+**A partial score is enough.** A MIDI file with only tempo and
+time-signature events fixes the metre map through score-guided metre.
+Adding one drum track makes a tight alignment possible. Guitar Pro tabs
+are common for
+progressive and extreme metal and carry exact metre; the supported route
+at first is to export them to MIDI from the tab editor.
+
+**Other ground truth.** The pipeline also accepts stems (skipping
+separation), a lyrics text file (switching from recognition to forced
+alignment), and a stated tempo and first-downbeat time.
+
+### 5.6 Baked responses
+
+Baking responses is opt-in. Without configuration the file contains facts
+only. With it, the bake stage evaluates a list of recipes and writes each
+result as an extra continuous signal. Baking never changes or removes a
+fact. The bake stage is fast, so recipes can be edited and the file
+rebuilt in seconds without rerunning any analyser.
+
+Recipes live in a project file shared by all tracks, so that baked names
+are the same on every track (P4). A track's corrections file can add to
+them.
+
+```toml
+[bake]
+preset = "standard"            # optional; described below
+
+[[bake.signal]]                # slow intensity with no lag
+name = "baked.energy"
+op = "window"
+source = "mix.loudness"
+width = "8 s"
+alignment = "centred"
+shape = "gaussian"
+
+[[bake.signal]]                # sharp flash on every kick
+name = "baked.kick.flash"
+op = "envelope"
+source = "drums.hits"
+channel = "kick"
+attack = "0 ms"
+decay = "120 ms"
+scale_by = "velocity"
+
+[[bake.signal]]                # slow swell from the same kicks,
+name = "baked.kick.swell"      # peaking on the hit
+op = "envelope"
+source = "drums.hits"
+channel = "kick"
+attack = "1/2 beat"
+lead = "attack"                # the attack ends on the event
+decay = "1 beat"
+curve = "ease_in_out"
+combine = "max"
+
+[[bake.signal]]                # ramp over the two bars before a drop
+name = "baked.drop.approach"
+op = "approach"
+source = "structure.sections"
+label = "drop"
+length = "2 bars"
+curve = "ease_in"
+
+[[bake.signal]]                # for a reader with no proximity query
+name = "baked.bar.until_next"
+op = "proximity"
+source = "bar.bars"
+measure = "until_next"
+unit = "seconds"
+```
+
+The two kick recipes show the point of P10 in baked form: one source, two
+responses, each with its own parameters.
+
+| Operation | Source | Parameters |
+| --- | --- | --- |
+| `window` | Continuous signal | Width, alignment (trailing, centred, leading), shape, offset, statistic (mean, maximum, minimum, slope) |
+| `rate` | Event stream | Width, alignment |
+| `envelope` | Event stream | Attack, hold, decay, curve, lead, scaling attribute, combination of overlapping events (maximum or sum) |
+| `approach` | Event or segment stream | Length, curve, optional release after the boundary |
+| `proximity` | Event or segment stream | Measure (since previous, until next, progress), unit |
+| `difference`, `ratio` | Two signals, facts or baked | None |
+
+- **Durations** are in seconds or in pulses, beats or bars. Musical
+  durations are evaluated against the metre map, so "2 bars" is correct
+  through a metre change.
+- **Filters** select which records of a source count: by channel (kick),
+  by label (drop, chorus), or by metrical weight or accent level.
+- **Storage.** A baked signal is an ordinary continuous component,
+  flagged as baked, with its recipe in the descriptor. The writer picks
+  its rate from the recipe: a signal smoothed over seconds does not need
+  94 frames a second.
+
+**The `standard` preset** restores, in one line of configuration, the
+derived signals that an earlier draft of this design always wrote:
+
+| Preset signal | Recipe |
+| --- | --- |
+| `baked.<stem>.loudness.fast`, `.medium`, `.slow` | Centred windows of about 30 ms, 250 ms and 4 s |
+| `baked.energy` | Mix loudness, centred window of about 15 s |
+| `baked.mix.onset_density`, `baked.mix.crest` | Rate over 1 s; peak minus loudness over 250 ms |
+| `baked.<level>.since_previous`, `.until_next` for beat and bar | Proximity, in seconds |
+| `baked.section.progress`, `baked.section.until_next` | Proximity |
+| `baked.beat.approach`, `baked.bar.approach`, `baked.section.approach` | Approach over one beat, one bar and two bars |
+| `baked.<class>.envelope` for kick and snare | Envelope with instant attack and a decay of one pulse |
+| `baked.bar.arrive`, `baked.section.arrive` | Envelope whose attack ends on the downbeat or section start |
+
+A preset is a recipe list shipped with the tool. `recipes --preset
+standard` prints it as TOML to copy and edit. Its values are starting
+points; none of them is privileged.
+
+**One definition.** The bake stage evaluates recipes with the same
+reference functions that define the reader operations in section 7.5. A
+conformance fixture checks that a baked signal matches what a full reader
+computes from the facts with the same parameters, within quantisation.
+
+### 5.7 Profiles, packaging and provenance
 
 - **Profiles** select analysers: `fast` (layer 0 and onsets, seconds per
   track, no models), `standard` (stems, beats, harmony, structure) and
   `full` (adds semantics and lyrics). A TOML file can define others.
 - **Extras** keep the base install light. Today `demucs` and `matplotlib`
   are hard dependencies. Proposed: a core of `numpy`, `scipy`, `librosa`
-  and `soundfile`, with extras `[separation]`, `[beats]`, `[notes]`,
-  `[semantic]`, `[lyrics]`, `[plot]` and `[all]`.
+  and `soundfile`, with extras `[separation]`, `[beats]`, `[score]`,
+  `[notes]`, `[semantic]`, `[lyrics]`, `[plot]` and `[all]`. `[all]`
+  contains only permissive analysers; `[any]` adds the others
+  (section 6.4).
 - **Provenance** goes in the descriptor: tool version, each analyser's
   name and version, model identifiers and licences, parameters, and the
   audio hash. The engine can then warn when a `.xas` no longer matches
@@ -485,12 +924,17 @@ this document.
 - **Model files** download on first use to a cache directory, pinned by
   revision and checksum.
 
-### 5.6 Command line
+### 5.8 Command line
 
 ```text
 sonosthesia-audio analyse Track.wav --profile standard
-sonosthesia-audio bake Track.wav                 # after editing corrections
-sonosthesia-audio inspect Track.xas              # list streams, ranges, counts
+sonosthesia-audio analyse Track.wav --score Track.mid --licence any
+sonosthesia-audio corrections Track.wav          # write a draft corrections file
+sonosthesia-audio bake Track.wav                 # after editing corrections or recipes
+sonosthesia-audio bake Track.wav --responses standard   # add the preset responses
+sonosthesia-audio recipes --preset standard      # print the preset as TOML
+sonosthesia-audio inspect Track.xas              # streams, ranges, alignment, licences
+sonosthesia-audio check Track.xas --licence commercial
 sonosthesia-audio export Track.xas --midi --labels --json
 sonosthesia-audio audition Track.wav             # clicks and notes mixed over the audio
 ```
@@ -515,17 +959,19 @@ check against the repository before you rely on it.
 | Task | Recommended | Licence | Fallback or alternative |
 | --- | --- | --- | --- |
 | DSP features, chroma, onsets | librosa 1.0, scipy | ISC, BSD | None needed |
-| Loudness | `pyloudnorm`, plus sliding windows | MIT | Own K-weighting filter |
+| Loudness | `pyloudnorm` for the K-weighting filter and integrated loudness | MIT | Own K-weighting filter |
 | Separation | Demucs 4.1 `htdemucs` through `demucs.api.Separator` (present in your install) | MIT | `htdemucs_6s` for guitar and piano stems; RoFormer models through `audio-separator` (higher quality reported; weight licences vary by model) |
-| Beats and downbeats | Beat This! (`beat-this`, PyTorch) | MIT (reported) | `librosa.beat.beat_track` (beats only) |
+| Beats and downbeats | Beat This! (`beat-this`, PyTorch), on the mix and the drum stem | MIT (reported) | `librosa.beat.beat_track` (beats only) |
+| Score alignment | `synctoolbox` (multi-resolution DTW) | MIT | `librosa.sequence.dtw` |
+| MIDI reading | `mido` or `pretty_midi` | MIT | |
 | Bass and vocal pitch | FCPE or RMVPE through ONNX Runtime | MIT (per the ONNX model cards) | `librosa.pyin` (no model, slower); `torchcrepe` |
 | Polyphonic notes | Basic Pitch ONNX model run directly with `onnxruntime` | Apache 2.0 | Skip; notes are optional |
-| Drum hits | Own band-onset classifier on the drum stem | n/a | ADTOF (CC BY-NC-SA, opt-in) |
-| Key | Own key-profile estimator on chroma | n/a | S-KEY (code MIT, weights research-only) |
+| Drum hits | Own band-onset classifier on the drum stem | n/a | ADTOF (CC BY-NC-SA, `any` mode) |
+| Key | Own key-profile estimator on chroma | n/a | S-KEY (code MIT, weights research-only, `any` mode) |
 | Chords | Own template and Viterbi baseline; then the MIT port of the ISMIR 2019 large-vocabulary model | MIT | `lv-chordia` |
 | Structure | Own spectral-clustering segmenter on beat-synchronous features (after McFee and Ellis), with heuristic labels | n/a | SongFormer (CC BY 4.0, opt-in); `allin1` (opt-in) |
 | Semantic axes, tags | LAION-CLAP music checkpoint | Unconfirmed: I recall CC0 for the code and found no official statement for the checkpoints | MuQ-MuLan (weights CC BY-NC) |
-| Arousal and valence | Feature proxy | n/a | Music2Emo, Essentia models (non-commercial, opt-in) |
+| Arousal and valence | Feature proxy | n/a | Music2Emo, Essentia models (non-commercial, `any` mode) |
 | Lyrics | `faster-whisper` or WhisperX on the vocal stem | MIT, BSD | Forced alignment when lyrics are supplied |
 | Evaluation | `mir_eval` | MIT | |
 
@@ -536,6 +982,20 @@ accuracy without the dynamic Bayesian network post-processing that earlier
 trackers needed. It installs with pip on top of PyTorch, its checkpoints
 are about 78 MB, and ONNX ports exist. It is the single most valuable
 addition.
+
+It also suits the odd-metre target better than its predecessors. The
+authors removed the DBN because it assumes 3 or 4 beats per bar and a
+tempo between 55 and 215 BPM, and trained on data that includes
+time-signature changes. They also state that it still fails on difficult,
+under-represented genres and is weaker on continuity. Mathcore and
+technical death metal are exactly such genres, so section 4.3 treats its
+output as evidence to reconcile, not as the answer.
+
+**Score alignment.** `synctoolbox` comes from the group that wrote much
+of the music-synchronisation literature and documents audio-to-score
+synchronisation. It depends on numba; whether it installs on Python 3.14
+needs the same spike as the models. The offset and offset-and-scale
+levels of section 5.5 need only NumPy.
 
 **Demucs** remains the pragmatic choice. The original Meta repository was
 archived in January 2025, but the author's repository has a 4.1.0 release
@@ -575,20 +1035,50 @@ plugin for users who accept the terms.
 with current NumPy, and its models are under a non-commercial licence.
 Beat This! supersedes it for this purpose.
 
-### 6.4 Licence posture
+### 6.4 Licence modes
 
-Three classes of terms appear above:
+The default must be commercially usable, with an easy switch that allows
+any model (decision 1).
 
-1. permissive code and weights (MIT, BSD, ISC, Apache, CC BY, CC0);
-2. permissive code with non-commercial weights (S-KEY, MuQ, ADTOF,
-   Essentia models, MERT-based emotion models);
-3. copyleft code (Essentia, AGPL).
+Every analyser declares a licence class covering its code and its
+weights:
+
+| Class | Meaning | Examples |
+| --- | --- | --- |
+| `permissive` | Usable commercially: MIT, BSD, ISC, Apache, CC BY, CC0 | librosa, Demucs, Beat This!, Basic Pitch, FCPE |
+| `noncommercial` | Weights or code under a non-commercial licence | S-KEY weights, MuQ weights, ADTOF, Essentia models, MERT-based emotion models |
+| `copyleft` | Code under AGPL or GPL | The Essentia library |
+
+Two modes select among them:
+
+| Mode | Uses | How it is set |
+| --- | --- | --- |
+| `commercial` (default) | `permissive` analysers only | Nothing to do |
+| `any` | The best available analyser for each capability, whatever its class | `--licence any` on the command line, `licence = "any"` in the project configuration, or `SONOSTHESIA_LICENCE=any` in the environment |
+
+Each capability has a preference order per mode. In `any` mode the
+strongest model comes first, for example
+`drums: [adtof, band_onsets]`; in `commercial` mode the same list is
+filtered to `[band_onsets]`. An analyser runs only if its dependencies
+are installed. `pip install "sonosthesia_audio_pipeline[any]"` installs
+those that can ship as extras; copyleft analysers come from separate
+plugin packages (section 5.2).
+
+Safeguards, so that the easy switch does not become an accident:
+
+- The descriptor records the mode, and for each stream the analyser, the
+  model and its licence class.
+- `inspect` prints a licence summary. `check --licence commercial` fails
+  if any stream in a file came from a non-permissive analyser, which
+  suits a build script.
+- The artifact cache is keyed by analyser, so switching mode never mixes
+  results silently.
+- An engine can show the class on the asset. The Unity Inspector should.
 
 Whether data produced by a non-commercially licensed model may be used in
 a commercial work is not settled, and I am not able to advise on it. The
-design keeps the question out of the default path: every capability has a
-class 1 baseline, class 2 and 3 analysers are opt-in extras, and the
-descriptor records which models produced each stream.
+design keeps the default mode clear of the question and makes the other
+mode an explicit, recorded choice.
 
 ## 7. XAS version 2
 
@@ -602,9 +1092,18 @@ handling and chunk cache do not change.
 
 Version 1 fixes two stream ids and two record layouts, and both readers
 reject anything else. Adding streams therefore breaks every existing
-reader whatever the version number says. I recommend a clean major
-version (`XAS2`), with readers supporting both and the writer keeping a
-`--xas-version 1` option during the transition.
+reader whatever the version number says. Version 2 is therefore a clean
+major version (`XAS2`, decision 2). Readers support both versions.
+
+The two lines are kept apart in the repository:
+
+| Line | Branch | Package versions | Changes accepted |
+| --- | --- | --- | --- |
+| XAS v1 | `release/2.2` | 2.2.0, published 2026-12-09; later 2.2.x | Fixes only |
+| XAS v2 | `dev`, merged to `main` on release | 3.0.0 onwards (proposed) | This design |
+
+A user who needs v1 files pins `sonosthesia_audio_pipeline<3`. The v2
+writer does not need a v1 output mode.
 
 In version 2 the descriptor defines every stream. A reader needs two
 decoders: frames and records.
@@ -654,7 +1153,7 @@ struct EventRecordV2          // 12 + 4 * attributeCount bytes
   "id": 7, "kind": "event", "name": "drums.hits", "encoding": "record-v2",
   "semantics": "point",
   "channels": ["kick", "snare", "hat", "tom", "cymbal"],
-  "attributes": ["velocity", "confidence", "sixteenth", "weight"]
+  "attributes": ["velocity", "confidence", "pulseIndex", "weight"]
 }
 ```
 
@@ -671,6 +1170,20 @@ a channel, segments do not overlap. The descriptor carries a label table.
   "labels": ["intro", "verse", "chorus", "bridge", "break", "build",
              "drop", "solo", "outro"],
   "attributes": ["cluster", "occurrence", "intensity", "confidence"]
+}
+```
+
+The metre map is a segment stream too. The label names the metre and
+grouping, so a track in constant 4/4 has one label and a mathcore track
+has several:
+
+```json
+{
+  "id": 5, "kind": "event", "name": "bar.bars",
+  "encoding": "record-v2", "semantics": "segment",
+  "labels": ["4/4", "7/8:2+2+3", "5/8:3+2", "11/8:3+3+3+2"],
+  "attributes": ["pulses", "pulseUnit", "tempo", "phraseIndex",
+                 "confidence"]
 }
 ```
 
@@ -700,14 +1213,106 @@ Two normalisation scopes are useful and both should be recorded:
 With stems in one file, stem loudness should be normalised against the
 mix, not against the stem itself, so a quiet stem stays quiet.
 
-### 7.5 One file per track
+### 7.5 Facts by default, responses on request
 
-All stems and layers go in one `.xas`, with namespaced names (`mix.`,
-`drums.`, `bass.`, `vocals.`, `other.`, `beat.`, `harmony.`,
+Decision 7 and principle P10. The file stores what the analysis measured
+or detected. How a consumer should respond is not decided by the
+analysis. Responses are computed by the consumer, or baked into the file
+when the author asks for them with explicit parameters (section 5.6).
+
+**Never in the file unless a recipe asks for it:**
+
+- smoothed or multi-timescale copies of a signal;
+- attack, hold, decay or release envelopes around events;
+- ramps into or out of boundaries;
+- any value whose definition includes a time constant chosen for effect.
+
+**Baked responses, when present:**
+
+- are separate components, named under `baked.` and flagged
+  `"baked": true`, so they cannot be mistaken for facts;
+- carry their recipe in the descriptor, so a consumer can see exactly how
+  each was made and reproduce or vary it:
+
+  ```json
+  {"name": "baked.kick.swell", "codec": "uint16", "range": [0, 1],
+   "baked": true,
+   "recipe": {"op": "envelope", "source": "drums.hits",
+              "channel": "kick", "attack": "1/2 beat",
+              "lead": "attack", "decay": "1 beat",
+              "curve": "ease_in_out", "combine": "max"}}
+  ```
+
+- sit in their own streams, which a reader that does not bind them never
+  opens;
+- never replace their source, which stays in the file at full
+  resolution.
+
+**Rules for the facts:**
+
+- Continuous components are stored at the analysis frame rate with no
+  smoothing beyond the analysis frame.
+- Some descriptors cannot be defined without a longer window: novelty,
+  mood, embedding similarity. Those components declare it, for example
+  `"window": 6.0, "alignment": "centred"`, and the pipeline uses the
+  shortest window that gives a stable value. A consumer can then see that
+  a signal is already slow.
+- Event attributes such as attack time and decay time are measurements of
+  the sound.
+- Label stability (P8) and normalisation ranges (section 7.4) are part of
+  the analysis, not responses.
+
+**Two reader levels.** Baking exists so that a reader can be simple.
+
+| Level | Implements | Gets responses from |
+| --- | --- | --- |
+| Basic | Sample a component, events in a range, segment at a time | Baked signals only |
+| Full | Basic, plus proximity queries and windowed sampling | Its own computation, with any parameters, and baked signals where present |
+
+A basic reader with the `standard` preset is enough for a first
+integration in a new engine. The Unity reader is a full reader. A project
+can mix the two: bake the responses that are settled and compute the ones
+still being tuned.
+
+**What a full reader computes.** Two things, both on demand.
+
+*Proximity queries*, with no parameters: for any event or segment stream,
+the time since the previous record and until the next one, in seconds and
+in pulses, beats or bars; the attributes and label of those records;
+progress through the current segment.
+
+*Windowed sampling*, with parameters set by the consumer for each use:
+
+| Parameter | Values | Effect |
+| --- | --- | --- |
+| Width | Seconds, or pulses, beats or bars | Timescale of the smoothing |
+| Alignment | Trailing, centred, leading | Trailing is what a live smoother gives. Centred has no lag. Leading looks ahead |
+| Shape | Box, triangular, Gaussian | Character of the smoothing |
+| Offset | Seconds or musical units | Reads the signal earlier or later |
+| Statistic | Mean, maximum, minimum, slope | Slope gives a trend; maximum gives a peak-hold |
+
+Windowed sampling is a pure function of the file and the playhead time.
+It has no state, so it gives the same value after a seek, in reverse and
+at any frame rate.
+
+**Resolution pyramid (optional).** A wide window over a base-rate stream
+touches many frames and several chunks. A writer may add reduced copies
+of a continuous stream, each a fixed factor coarser and holding the mean,
+minimum and maximum of the frames it covers. A reader then serves a wide
+window from a coarse level at a bounded cost. This is a mip chain: it
+contains no choice of timescale and can be ignored by a simple reader.
+It adds about a third to the size of a stream at a factor of 4. It also
+replaces the scan that `XasAnalysisScanner` performs to draw clip
+previews.
+
+### 7.6 One file per track
+
+Decision 3. All stems and layers go in one `.xas`, with namespaced names
+(`mix.`, `drums.`, `bass.`, `vocals.`, `other.`, `beat.`, `harmony.`,
 `structure.`, `mood.`). A reader opens only the streams that something
 binds, so unused streams cost index entries and nothing else.
 
-### 7.6 Size
+### 7.7 Size
 
 Order-of-magnitude figures for a five-minute track at 48 kHz, with a hop
 of 512 samples (94 frames per second):
@@ -720,12 +1325,13 @@ of 512 samples (94 frames per second):
 | Slow streams (mood, axes) at 2 Hz | negligible | under 0.1 MB |
 | All event and segment streams | 20-30 bytes per record | under 0.5 MB |
 
-About 6 MB in total, comparable to the compressed audio. Resident memory stays
-bounded by the chunk cache: two 32 KiB chunks per open stream.
-
-A low-rate overview stream (for example minimum and maximum loudness at
-10 Hz) would let editors draw clip previews without scanning the file, as
-`XasAnalysisScanner` does today.
+About 6 MB in total, comparable to the compressed audio, or about 8 MB
+with resolution pyramids on the frame-rate streams. A baked response at
+the full frame rate as `uint16` adds about 56 KB; the whole `standard`
+preset (about thirty signals) adds between 1 and 2 MB at full rate, and
+less once slow signals are stored at reduced rates. Resident memory stays
+bounded by the chunk cache: two 32 KiB chunks per open stream, plus the
+chunks a wide window spans when no pyramid is present.
 
 ## 8. Engine consumption
 
@@ -752,16 +1358,53 @@ the standard vocabulary.
 Deriving `structure.sections.is.chorus` in the reader means a graph can
 gate on "chorus" with no new operation.
 
-**Musical clock operations.** With `beat.position` and `bar.position` as
-inputs, tempo-locked oscillators become a small addition to the graph: a
-phase node (position times a rate such as 1/4, 1, 4 bars, then fraction)
-feeding the existing shaping operations. Because the position is an
+**Musical clock operations.** With `pulse.position`, `beat.position` and
+`bar.position` as inputs, tempo-locked oscillators become a small
+addition to the graph: a phase node (position times a rate such as 1/4,
+1, 4 bars, then fraction) feeding the existing shaping operations. The
+author chooses the level: a rate in bars completes one cycle per bar
+through any metre change, a rate in pulses keeps an even speed through
+it. Each level's confidence signal lets a graph fall back from bars to
+pulses. Because the position is an
 absolute function of timeline time, this stays deterministic under seek
 and reverse scrub (invariant 3 is not involved; no integration happens).
 
-**Anticipation.** Events remain stamped at or before the frame time
-(invariant 4). Foresight comes from baked signals (`*.approach`,
-`*.time_to_next`, anticipated envelopes), not from future events.
+**Shaping in the consumer** (P10, section 7.5). The Unity reader is a
+full reader, so every response can be computed here with fine-grained
+control. There are two places for it, and one analysis signal can pass
+through either as many times as there are targets.
+
+- *In the graph*, for anything causal. The existing smoothing,
+  attack/release, envelope, decay and delay operations already do this,
+  each node with its own parameters. Two branches from one `drums.hits`
+  input give one target a sharp flash and another a slow swell. Nothing
+  changes here.
+- *At the input*, for anything that needs the future. A graph cannot look
+  ahead, but the XAS source can, because it reads a file. The "XAS
+  Signal" input node therefore carries sampling options: window width,
+  alignment, shape, offset and statistic for a continuous signal; and for
+  an event or segment stream a choice of derived signal (the events
+  themselves, time since previous, time until next, progress). Each
+  distinct combination is a separate input in the schema, so the same
+  `mix.loudness` can enter the graph once per frame and once as a
+  four-second centred average.
+
+An anticipated envelope is then ordinary graph work:
+`bar.bars.until_next` through a remap or curve node whose length and shape the author sets.
+
+Sampled inputs are stateless functions of timeline time, so they are
+deterministic under seek and reverse scrub without the reset rules that
+stateful graph operations need. Events remain stamped at or before the
+frame time (invariant 4); foresight arrives as continuous signals, not as
+future events. Width, offset and the other options resolve at bind time,
+and evaluation must not allocate (invariant 2), which the pyramid or a
+bounded window buffer makes straightforward.
+
+**Baked responses** need nothing special. They appear in the schema as
+ordinary continuous signals and can be bound like any other. The asset
+Inspector should mark them as baked and show the recipe, so an author can
+tell a fact from a response and reproduce a baked response in the graph
+when it needs tuning.
 
 **Authoring aids.** The Timeline clip preview can draw the beat grid and
 section labels. Generating Timeline markers at section and phrase starts
@@ -778,12 +1421,17 @@ component, events in a range, segment at a time) map to any timeline
 system: a Sequencer track or a component driven by the audio clock in
 Unreal, an `AnimationPlayer`-driven node or a custom `Resource` in Godot.
 
-Two things lower the cost of each new reader:
+Three things lower the cost of each new reader:
 
+- **Reader levels and baked responses.** A basic reader implements only
+  the three query types and takes smoothing, envelopes, ramps and
+  anticipation from baked signals (sections 5.6 and 7.5). Proximity
+  queries and windowed sampling can be added later without changing the
+  files.
 - **Conformance fixtures.** The pipeline repository should publish a few
   small golden `.xas` files with a JSON file of queries and expected
-  answers. Each reader runs them as tests. This is the practical
-  definition of the format.
+  answers, grouped by reader level. Each reader runs them as tests. This
+  is the practical definition of the format.
 - **Interchange exports.** For engines and tools without a reader:
   a MIDI file (tempo map, markers for sections, notes for drum hits and
   pitched events) and JSON. Most engines and every DAW import MIDI.
@@ -796,6 +1444,10 @@ and beats with some latency). Marking each signal in the vocabulary as
 live-capable or offline-only keeps graphs portable between a baked source
 and a live one. No pipeline work is required for this beyond the marking.
 
+Input sampling options that need the future (centred or leading windows,
+time until next) have no live equivalent. A live source should fall back
+to a trailing window and report the substitution, not fail.
+
 ## 9. Validation
 
 | Method | Purpose |
@@ -805,7 +1457,11 @@ and a live one. No pipeline work is required for this beyond the marking.
 | A small annotated set (10-20 tracks you care about) scored with `mir_eval` | Track beat, downbeat, chord and boundary accuracy across changes |
 | Golden-file tests | The bake is deterministic; a change in output is deliberate |
 | Reader conformance fixtures | Python and C# readers agree |
+| Baked-versus-computed fixture | A baked response matches what a full reader computes from the facts with the same recipe, within quantisation |
 | Timing test with a synthetic click track | Proves end-to-end timing accuracy, including the band-delay fix |
+| Synthetic tracks with metre and tempo changes, rendered from MIDI | Known ground truth for the metre map; the same MIDI, shifted, scaled and warped, tests score-guided metre and each alignment level, and shows how much misalignment each tolerates |
+| Tracks with an aligned score | Once alignment is trusted, a score gives bar and note ground truth for scoring estimation on real odd-metre music |
+| Separation check on dense, distorted mixes | Measures how far stem-based analysis can be trusted in the extreme genres |
 | Unity demo scene per phase | One representative scene using the phase's signals |
 
 The annotated set should come from your own material and genres. Public
@@ -815,47 +1471,83 @@ will actually visualise.
 ## 10. Roadmap
 
 Each phase delivers Python analysis, format support, Unity consumption
-and a demo, so that every phase ends with something usable.
+and a demo, so that every phase ends with something usable. The order
+after phase 1 follows decision 6: stems, structure, harmony.
 
 **Phase 0: foundations.** No new models.
 
 - Refactor into analysers, tracks and writers; add the artifact cache.
+- Licence class on analysers, the two modes, provenance in the
+  descriptor.
 - Fix section 2.2: STFT-based contiguous bands, robust ranges, stereo,
-  decay-time event durations, stems in memory.
-- Layer 0 descriptors and the three envelope timescales.
-- XAS v2 with generic streams; generic schema in the Unity reader.
+  decay-time event durations.
+- Separation through the Demucs API with stems in memory.
+- Layer 0 descriptors per frame, unsmoothed, for the mix and each stem.
+- XAS v2 with generic streams, one file per track, optional resolution
+  pyramid; generic schema in the Unity reader.
+- Reference functions for proximity queries and windowed sampling, used
+  by both the bake stage and the Python reader (section 7.5).
+- Response recipes with the `window`, `rate`, `difference` and `ratio`
+  operations; baked flag and recipe in the descriptor (section 5.6).
+- Unity: full reader, sampling options on the input node, baked signals
+  marked in the Inspector.
 - Conformance fixtures.
 
-**Phase 1: musical time.**
+**Phase 1: musical time.** Two halves that can proceed in parallel.
 
-- Beats, downbeats, tempo and beats per bar; rigid-grid fit.
-- `beat.position`, `bar.position`, time-to-next and approach ramps for
-  beats and bars.
+*Estimation.*
+
+- Beat and downbeat activations on the mix and the drum stem.
+- Pulse, tempo regions and per-region grid fit.
+- Bars with per-bar metre from downbeats; confidence per level.
+- `pulse.position`, `beat.position`, `bar.position`. Time since previous
+  and until next come from the reader, in seconds and musical units.
+- Recipe operations that need events and the metre map: `envelope`,
+  `approach`, `proximity`, and durations in musical units. The `standard`
+  preset.
 - Metrical position and weight on onsets.
-- Corrections file (tempo scale, downbeat shift) and `audition`.
-- Unity: musical clock nodes, beat grid in clip previews.
+- Corrections file with metre map and anchors; `audition`.
+
+*Scores.*
+
+- MIDI reading: tempo, time signatures, markers, notes.
+- Score-guided metre: pulse level, tempo-region hints and the bar
+  sequence laid onto audio pulses. This comes first, because it needs
+  only the estimation half and a loosely matching file.
+- The three alignment levels, onset refinement and the alignment report.
+- Transfer of notes, drum hits and markers to audio time.
+- Synthetic test tracks with metre changes rendered from MIDI.
+
+*Unity.* Musical clock nodes; pulse, beat and bar grid in clip previews.
 
 **Phase 2: stems and instruments.**
 
-- One file per track with all stems; per-stem features and activity.
-- Drum hits (tier A), bar patterns, fills.
+- Per-stem activity, layer entrances and layer count.
+- Drum hits (tier A), kick rate, blast state.
+- Bar patterns, fills, feel (half-time, double-time).
+- Bars from repetition and per-stem cycles (exploratory; a prototype
+  first).
 - Bass notes and vocal pitch.
-- Layer entrances and layer count.
-- User-supplied stems and MIDI import.
+- User-supplied stems.
 
-**Phase 3: harmony.**
+**Phase 3: structure and direction.**
 
-- Chroma, global and local key, majorness.
+- Sections, repetition labels, phrases, novelty; metre and tempo changes
+  as boundary cues.
+- Label sets: song, electronic, riff-based.
+- Section intensity, bar and phrase statistics, climax and accent levels.
+- Tension, without its harmonic component until phase 4.
+- A demo that builds an energy arc, approach ramps and anticipated
+  envelopes twice: in the consumer from the facts, and from baked
+  signals.
+- Unity: Timeline markers and section labels in previews.
+
+**Phase 4: harmony.**
+
+- Chroma, global and local key, majorness, clarity.
 - Chords (tier A, then the large-vocabulary model).
 - Circle-of-fifths angle, tonal centroid, tension.
-
-**Phase 4: structure and direction.**
-
-- Sections, repetition labels, phrases, novelty.
-- Heuristic functional labels; builds and drops.
-- Section progress, energy arc, climax and accent levels, tension and
-  release.
-- Unity: Timeline markers and section labels in previews.
+- Harmonic component added to tension.
 
 **Phase 5: semantics.**
 
@@ -863,9 +1555,10 @@ and a demo, so that every phase ends with something usable.
 - CLAP-based custom axes, tags and timbre trajectory.
 - Lyrics with word timing; text chunk in the format.
 
-Phases 0 and 1 are low-risk and deliver most of the practical value.
-Phases 2 to 4 are independent of each other once phase 1 exists and could
-be reordered to follow your creative priorities. Phase 5 is exploratory.
+Phase 0 and the estimation half of phase 1 are low-risk for steady-beat
+music. The risk in phase 1 lies in bars under metre changes, which is why
+score alignment sits in the same phase: it is the dependable route for
+that material. Phase 5 is exploratory.
 
 ## 11. Risks
 
@@ -873,44 +1566,67 @@ be reordered to follow your creative priorities. Phase 5 is exploratory.
 | --- | --- |
 | Model installs fail on Python 3.14 or Windows | A spike per model before adoption; ONNX Runtime where possible; every capability has a model-free baseline |
 | Wrong tempo octave or downbeat phase | Confidence values; corrections file; `audition` |
-| Results vary by genre (rubato, ambient, odd metres) | Beat confidence as a signal; "no grid" regions; validate on your own material |
-| Non-commercial model terms | Opt-in extras; provenance in the descriptor; permissive default path |
+| Bars cannot be estimated reliably under frequent metre changes | Per-level confidence so the pulse stays usable; aligned scores and the corrections metre map as the dependable routes; repetition-based estimation prototyped before it is relied on |
+| A score does not match the recording (offset, drift, missing repeats, different arrangement) | Score-guided metre uses only the bar and tempo sequence and tolerates misalignment; three alignment levels with residual checks for notes; unaligned spans marked; alignment report |
+| Separation degrades on dense, distorted mixes | Measure it first; run key analysers on the mix as well as on stems; user-supplied stems |
+| Results vary by genre (rubato, ambient) | Confidence as a signal; "no grid" regions; validate on your own material |
+| Non-commercial model terms | Two licence modes; class recorded per stream; `check --licence commercial` |
 | Valence and functional labels are unreliable | Labelled experimental; named component signals offered alongside |
+| A baked response and the same response computed in a consumer drift apart | One reference definition of each operation; the baked-versus-computed fixture; the recipe stored beside every baked signal |
 | Signal count overwhelms authors | Namespaced vocabulary; preset nodes for a core set; profiles that omit layers |
 | Format churn across phases | The v2 descriptor is generic, so new signals add streams without format changes |
 | Analysis time grows | Artifact cache; `fast` profile; separation dominates and runs once |
 | Upstream projects go unmaintained | Models sit behind the analyser interface with a fallback order |
 
-## 12. Decisions needed
+## 12. Decisions
 
-These change the plan and are yours to make.
+Taken on 2026-12-09.
 
-1. **Licence posture.** Must everything in the default path be usable
-   commercially, with non-commercial models strictly opt-in (my
-   assumption), or is this primarily a research and personal tool where
-   convenience wins?
-2. **Break with XAS v1.** A new major version with readers supporting
-   both (my recommendation), or try to extend v1 in place?
-3. **One file per track** containing all stems (my recommendation), or
-   keep a file per stem?
-4. **Target material.** Mostly produced music with a steady beat, or also
-   rubato and acoustic material? This decides how much effort goes into
-   tempo-varying grids.
-5. **Ground-truth workflow.** How often will you have stems or a MIDI
-   export of the project? If often, MIDI import should move into phase 1.
-6. **First creative priority after phase 1.** Stems, harmony or
-   structure.
+| # | Question | Decision | Where it lands |
+| --- | --- | --- | --- |
+| 1 | Licence posture | Commercially usable by default, with a more permissive mode that allows any model and is easy to activate | Section 6.4; analyser licence class in 5.2 |
+| 2 | Break with XAS v1 | Yes, a new major version. The current state was published as 2.2.0 and parked on `release/2.2`; work continues on `dev` | Section 7.2 |
+| 3 | Files per track | One file containing the mix and all stems | Section 7.6 |
+| 4 | Target material | Steady-beat electronic music, and music with frequent metre changes: progressive rock, mathcore, technical death metal and other extreme genres | Sections 4.3 (rewritten), 4.2, 4.4, 4.5; principle P9 |
+| 5 | Ground truth | MIDI files will often exist, but their start, end and tempo may not match the audio. A slightly misaligned file must still be usable for tempo changes and time signatures | Section 5.5 (score-guided metre, then tight alignment); phase 1 |
+| 6 | Order after musical time | Stems, then structure, then harmony | Section 10 |
+| 7 | Envelopes, filters, ramps and anticipation | The analysis must not determine their parameters. Consumers can do all of it client-side with fine-grained control, and one signal may drive several targets through different shaping. The same responses can also be baked into the file, opt-in and configured at analysis time, so that reader code can be simpler (amended the same day: first decided as never baked) | Principle P10; sections 5.6, 7.5, 4.7, 4.1, 8.1, 8.2 |
+
+### Open points
+
+Smaller questions that do not block phase 0.
+
+1. **Version number for `dev`.** A new file format major suggests package
+   version 3.0.0. The bump can happen with the first XAS v2 commit.
+2. **Analysis frame rate.** Keep a hop of 512 samples at the file's rate
+   (issue 9), or fix the frame rate in hertz across files.
+3. **Guitar Pro input.** Read tab files directly later, or rely on MIDI
+   export from the tab editor.
+4. **Validation set.** Which tracks, and for which of them a score
+   exists. The odd-metre work cannot be judged without it.
+5. **Averaging domain.** Loudness and band values are stored in decibels.
+   A windowed mean of decibel values differs from the decibel value of
+   the mean power. The reader and the pyramid must agree on one; storing
+   power and converting on output is the cleaner option.
 
 ## Appendix A: signal vocabulary
 
 A first draft of canonical names. `C` is continuous, `E` event, `S`
 segment. "Live" marks signals that a causal analyser could also provide.
-`<stem>` is one of `mix`, `drums`, `bass`, `vocals`, `other`.
+`<stem>` is one of `mix`, `drums`, `bass`, `vocals`, `other`. `<level>`
+is one of `pulse`, `beat`, `bar`. Phases are those of section 10.
+
+The table lists the facts, which are always stored. Nothing in it is
+smoothed, enveloped or ramped (section 7.5). For every event and segment
+stream `X` a full reader also derives, without storing them,
+`X.since_previous`, `X.until_next` and, for segments, `X.progress`.
+Baked responses are extra signals under `baked.`, present only when
+recipes ask for them; section 5.6 lists those of the `standard` preset.
 
 | Name | Kind | Unit or range | Phase | Live |
 | --- | --- | --- | --- | --- |
-| `<stem>.loudness` | C | LUFS | 0 | yes |
-| `<stem>.envelope.fast`, `.medium`, `.slow` | C | 0-1 | 0 | partly |
+| `<stem>.loudness` | C | K-weighted dB, per frame | 0 | yes |
+| `<stem>.peak` | C | dB, per frame | 0 | yes |
 | `<stem>.band.<name>` | C | dB | 0 | yes |
 | `<stem>.brightness` | C | Hz | 0 | yes |
 | `<stem>.noisiness` | C | 0-1 | 0 | yes |
@@ -918,39 +1634,41 @@ segment. "Live" marks signals that a causal analyser could also provide.
 | `mix.percussiveness` | C | 0-1 | 0 | no |
 | `mix.width`, `mix.balance` | C | 0-1, -1 to 1 | 0 | yes |
 | `mix.roughness` | C | 0-1 | 0 | yes |
-| `mix.onset_density` | C | per second | 0 | yes |
 | `mix.spectrum` | C, vector | dB per band | 0 | yes |
 | `<stem>.onsets` | E | strength, attack, decay, brightness, weight | 0 | yes |
-| `beat.position`, `bar.position`, `phrase.position` | C | beats, bars, phrases | 1 | with latency |
-| `beat.beats` | E | beat in bar, bar index, confidence | 1 | with latency |
+| `<level>.position` | C | pulses, beats, bars; monotonic | 1 | with latency |
+| `<level>.confidence` | C | 0-1 | 1 | no |
+| `bar.bars` | S | metre label; pulse count, pulse unit, tempo, index in phrase, confidence | 1 | no |
+| `beat.beats` | E | index in bar, length in pulses, confidence | 1 | with latency |
 | `beat.tempo` | C and S | BPM | 1 | with latency |
-| `beat.meter` | S | beats per bar | 1 | no |
-| `beat.confidence` | C | 0-1 | 1 | no |
-| `beat.time_to_next`, `bar.time_to_next` | C | seconds | 1 | no |
-| `beat.approach`, `bar.approach` | C | 0-1 | 1 | no |
+| `alignment.confidence` | C | 0-1; present when a score was aligned | 1 | no |
+| `beat.feel` | S | normal, half-time, double-time | 2 | no |
 | `<stem>.active` | C | 0 or 1 | 2 | yes |
 | `layers.count` | C | count | 2 | no |
 | `layers.changes` | E | stem, in or out | 2 | no |
-| `drums.hits` | E | class, velocity, sixteenth, weight | 2 | partly |
+| `drums.hits` | E | class, velocity, pulse index, weight | 2 | partly |
+| `drums.kick.rate` | C | hits per second | 2 | yes |
+| `drums.blast` | S | strength | 2 | no |
 | `drums.fills` | E | strength | 2 | no |
 | `drums.syncopation`, `drums.density` | C | 0-1 | 2 | no |
+| `<stem>.cycle.position` | C | cycles; monotonic; exploratory | 2 | no |
 | `bass.notes`, `vocals.notes`, `other.notes` | E | pitch, velocity, confidence | 2 | no |
 | `bass.pitch`, `vocals.pitch` | C | MIDI note, with voicing | 2 | yes |
-| `harmony.chroma` | C, vector | 0-1 per pitch class | 3 | yes |
-| `harmony.key` | S | tonic, mode | 3 | no |
-| `harmony.chords` | S | root, quality, bass, confidence | 3 | no |
-| `harmony.fifths` | C | turns, wrapping | 3 | no |
-| `harmony.majorness` | C | -1 to 1 | 3 | no |
-| `harmony.tension` | C | 0-1 | 3 | no |
-| `structure.sections` | S | label, cluster, occurrence, intensity | 4 | no |
-| `structure.phrases` | S | index in section | 4 | no |
-| `structure.novelty` | C | 0-1 | 4 | no |
-| `structure.section.approach`, `.time_to_next` | C | 0-1, seconds | 4 | no |
-| `structure.builds`, `structure.drops` | S, E | strength | 4 | no |
-| `director.energy` | C | 0-1 | 4 | no |
-| `director.tension` | C | 0-1 | 4 | no |
-| `director.accents` | E | level 0-5, strength | 4 | no |
-| `director.climaxes` | E | rank | 4 | no |
+| `structure.sections` | S | label, cluster, occurrence, intensity | 3 | no |
+| `structure.phrases` | S | index in section | 3 | no |
+| `phrase.position` | C | phrases; monotonic | 3 | no |
+| `structure.novelty` | C | 0-1 | 3 | no |
+| `structure.builds`, `structure.drops` | S, E | strength | 3 | no |
+| `director.tension` | C | 0-1, per frame | 3, refined in 4 | no |
+| `director.accents` | E | level 0-5, strength | 3 | no |
+| `director.climaxes` | E | rank | 3 | no |
+| `harmony.chroma` | C, vector | 0-1 per pitch class | 4 | yes |
+| `harmony.key` | S | tonic, mode | 4 | no |
+| `harmony.chords` | S | root, quality, bass, confidence | 4 | no |
+| `harmony.fifths` | C | turns, wrapping | 4 | no |
+| `harmony.majorness` | C | -1 to 1 | 4 | no |
+| `harmony.clarity` | C | 0-1 | 4 | no |
+| `harmony.tension` | C | 0-1 | 4 | no |
 | `mood.arousal`, `mood.valence` | C | -1 to 1 | 5 | no |
 | `mood.axis.<name>` | C | -1 to 1 | 5 | no |
 | `timbre.position` | C, Vector3 | unit cube | 5 | no |
@@ -961,6 +1679,8 @@ segment. "Live" marks signals that a causal analyser could also provide.
 Checked on 2026-12-08. Licence statements marked "reported" in section 6
 came from secondary pages in this list.
 
+- Score alignment: [synctoolbox](https://github.com/groupmm/synctoolbox),
+  [paper](https://joss.theoj.org/papers/10.21105/joss.03434.pdf)
 - Beat This!: [PyPI](https://pypi.org/project/beat-this/),
   [paper](https://arxiv.org/html/2407.21658v1),
   [ONNX port](https://huggingface.co/musetric/beat-this-onnx)
