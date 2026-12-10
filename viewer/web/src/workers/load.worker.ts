@@ -37,6 +37,9 @@ scope.onmessage = (e: MessageEvent<LoadRequest>) => {
       const t = performance.now();
       const chunks = verifyChunks(held.bytes, held.file);
       scope.postMessage({ type: "verify", load: m.load, ms: performance.now() - t, chunks } satisfies LoadReply);
+    } else if (m.type === "verify") {
+      // another file was read since: the caller drops the answer, but must have one
+      scope.postMessage({ type: "error", load: m.load, message: "replaced" } satisfies LoadReply);
     }
   } catch (err) {
     const message = err instanceof XasError ? err.message : String(err);

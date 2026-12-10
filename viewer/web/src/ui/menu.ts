@@ -5,12 +5,15 @@
 import { el } from "./dom";
 
 export interface MenuItem {
-  label: string;
+  /** The text, or a function giving it when the menu opens. */
+  label: string | (() => string);
   /** The keys, as shown. */
   keys?: string;
   action: () => void;
   checked?: () => boolean;
   enabled?: () => boolean;
+  /** Left out of the menu when this returns false. */
+  visible?: () => boolean;
 }
 
 export type MenuEntry = MenuItem | "-";
@@ -47,12 +50,13 @@ export class Menu {
         list.append(el("div", "menu-separator"));
         continue;
       }
+      if (entry.visible && !entry.visible()) continue;
       const item = el("button", "menu-item");
       item.tabIndex = -1;
       const enabled = entry.enabled ? entry.enabled() : true;
       item.disabled = !enabled;
       const check = el("span", "menu-check", entry.checked ? (entry.checked() ? "✓" : "") : "");
-      item.append(check, el("span", "menu-label", entry.label), el("span", "menu-keys", entry.keys ?? ""));
+      item.append(check, el("span", "menu-label", typeof entry.label === "string" ? entry.label : entry.label()), el("span", "menu-keys", entry.keys ?? ""));
       item.addEventListener("mousedown", (e) => e.preventDefault());
       item.addEventListener("click", () => {
         this.close();

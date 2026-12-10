@@ -319,7 +319,7 @@ the work and drawing cannot make it stutter:
 
 | Way in | Gives | Watching |
 | --- | --- | --- |
-| `showOpenFilePicker`, `showDirectoryPicker` (Chrome, Edge) | Handles | Yes: `getFile()` once a second, compare `lastModified` and `size` |
+| `showOpenFilePicker`, `showDirectoryPicker` (Chrome, Edge) | Handles | Yes: `getFile()` every 0.1 s (W6: once a second would leave P12 to chance), compare `lastModified` and `size` |
 | Drop, with `getAsFileSystemHandle` (Chrome, Edge) | Handles | Yes |
 | Drop or `<input type="file">` elsewhere | `File` objects | No: the status bar says so |
 
@@ -937,6 +937,24 @@ above 0 dB (up to +1.54): the decoder returns at most 1.0. Firefox
 fails 15 more, quiet frames near -60 dB, which it rounds to 16 bits
 (decision 11).
 
+**W6, reload on change** (P12): from the rewritten file complete to the
+new XAS side read, `TIMES=1 npx playwright test files -g P12`
+(2026-12-10). The rewrite is played as `bake` writes: the file with its
+header blank (refused), then whole 0.6 s later.
+
+| | Chromium | Firefox |
+| --- | ---: | ---: |
+| Paused | 263 to 676 ms headless; headed 336 to 343 | 21 to 362 ms |
+| Playing | 1.4 to 2.4 s headless; headed as paused | 335 to 385 ms |
+
+P12 (0.5 s, of which 0.3 s is the wait) is met in Firefox and in
+Chromium headed; headless Chromium goes over it at times. The handle is looked at
+every 0.1 s and each try made when it is due. A try of the blank file is
+due every 0.25 s, so the whole file can be read before its own change is
+noticed (Firefox's 21 ms). Headless Chromium draws WebGL in software on
+the page's thread, so while playing (a frame per refresh) the watch
+waits for frames; headed, on the GPU, it does not.
+
 ## 10. State
 
 | Milestone | State | Notes |
@@ -947,7 +965,7 @@ fails 15 more, quiet frames near -60 dB, which it rounds to 16 bits
 | W3 The window | Done 2026-12-10 | Every row of window.md, sections 7 and 8, that needs no audio, files dropped or export is checked in `test/browser/window.spec.ts`, in Chromium and Firefox. See *W3* below |
 | W4 Audio | Done 2026-12-10 | C9, C10 (with decision 11) and C13 pass in Chromium and Firefox. P14 and P6 are owed by ear. See *W4* below |
 | W5 Waveform and spectrogram | Done 2026-12-10 | C7 and C8 pass in `npm test`; P9 and P10 are met on Jonquilla and Anubis in Chromium and Firefox; the notes of Jonquilla's bass sit on their pitch over the spectrogram (by eye). See *W5* below |
-| W6 Files | Not started | |
+| W6 Files | Done 2026-12-10 | Opening, dropping, folders granted and remembered, pairing among what was handed over, watching and reload, in `test/browser/files.spec.ts` in Chromium and Firefox; P12 met (section 9). The loop with `bake` itself is owed by hand: there is no Python on this machine. See *W6* below |
 | W7 Export | Not started | Needs `fixtures/export/` for C15 |
 | W8 Performance | Not started | |
 | W9 Finish | Not started | |
@@ -1099,10 +1117,10 @@ Tests: `test/unit/window.test.ts`, `test/browser/window.spec.ts`.
 | Drag the playhead | Second test, paused; grains and the seek while playing in C13 (`audio.spec.ts`) |
 | Click in a lane, move over a lane | Third test (Selection, Cursor) |
 | The frame of the navigator and its edges | Fourth test |
-| Drop files | W6 |
+| Drop files | W6: `test/browser/files.spec.ts` (files dropped; a folder dropped by hand) |
 | Space; the volume; latency offset; output device | `playback.spec.ts` (W4): Space, Stop, the volume and the latency offset as settings, follow while playing. The device is chosen in the browser by a person: not tested |
 | Home, Left, Right (records of the lane, else bar lines), N, B, F, Ctrl+0, Ctrl+=, Ctrl+- | Fifth test |
-| F5, Ctrl+O, F1 | Sixth test. F5 reads the same `File` again; watching is W6 |
+| F5, Ctrl+O, F1 | Sixth test. Since W6, Ctrl+O opens the picker of handles where there is one, and F5 reads both files again |
 | Ctrl+E, Ctrl+Shift+E | W7: the menu has them, disabled |
 | Settings kept between runs; the page and the range not | Seventh test (Normalised, Bar lines, Follow, the width of the page list); defaults, eighth |
 | The size and place of the window | Not the page's: the browser's window |
@@ -1212,6 +1230,54 @@ following the spectrogram).
   where each note sits on its line of the spectrogram.
 - *The spectrogram at the closest zooms* shows its frames as wide
   columns (a hop of 512 samples): this is what it holds, not a fault.
+
+**W6, what was built.** `src/host/files.ts`: a `Source` is a file
+handed over, its `File` and its handle where the browser gave one
+(`current()` reads it again through the handle); the lookup of pairing
+over the files handed over, then those beside in a folder; a folder's
+XAS and audio files to a depth of 3 (`listFolder`), grouped into
+tracks by folder and stem (`tracksOf`). `src/host/access.ts`: the
+pickers of Chrome and Edge, permission asked again on a gesture, the
+path of a handle in the folder granted (`resolve`), a drop read at once
+in its event (handles where there are, else `File` objects, and a
+folder through the entries API where there are no handles), the folder
+kept in IndexedDB. `src/host/watch.ts`: the `Reloader` of W1 driven by
+a handle. `src/ui/tracks.ts`: the list of a folder's tracks. The
+window: *Open…* (Ctrl+O) gives handles where the browser can; *Open
+folder…* where it can; *Tracks in <folder>…* for the folder granted, or
+the one of an earlier visit, asked for again; drops of files or a
+folder; the XAS file watched when it has a handle, else the status bar
+says `this browser cannot watch the file`; a rewrite from the same
+audio replaces the XAS side only (playback goes on, the checks run
+again, the checksums are verified again), any other loads everything
+again keeping the page, the range and the playhead; `reloaded at
+HH:MM:SS` until the next; *Reload* (F5) reads both files again keeping
+the page, the range, the playhead and the ticks, and asks for a file
+again when it can no longer be read. The load worker answers a
+verification of a file it no longer holds. Tests:
+`test/browser/files.spec.ts` (through the origin's private file
+system, whose handles behave as the picker's), `test/unit/host.test.ts`.
+
+**W6, what the next milestones should know:**
+
+- *Choices not in the spec*, kept small: a folder of many tracks is
+  listed for the user to choose one (the spec says a folder can be
+  granted or dropped, not what then shows); a track is the files of one
+  stem in one folder; its other side is looked for in its own folder
+  only; a file opened through the picker from inside the folder granted
+  is paired within it too. *Tracks in …* in the File menu is the offer
+  of the folder on the next visit.
+- *Numbers of the load worker*: every read has its own number
+  (`requests`), apart from the number of the load (`loads`), so that a
+  try of a rewritten file that the reader refuses does not drop the
+  spectrogram still being made for the track on view.
+- *Only the XAS file is watched*, as in the Qt viewer. The alignment
+  check is not run again when only the XAS side is replaced, as in the
+  Qt viewer: the audio is the same.
+- *Not checked in a test*: a folder dropped (a test cannot make one),
+  the pickers themselves, a permission asked again in Chrome (the
+  private file system needs none), and the loop with `bake` (no Python
+  here). Each is the owner's, by hand, in Chrome.
 
 **Spec changes** since this plan was written:
 

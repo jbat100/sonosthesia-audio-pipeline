@@ -19,9 +19,15 @@ import { planLane, pick, valueTicks, type LanePlan, type Tick } from "../model/l
 import { buildPages, freshState, pageOnView, type Page, type ViewState } from "../model/pages";
 import { cursorRows, cursorTime, selectionRows } from "../model/panels";
 import { clockText, fixed } from "../model/pyfmt";
-import { lookupAmong } from "../host/files";
+import { canPickFiles, canPickFolder, mayRead, pathIn, pickFiles, pickFolder, readDrop, recallFolder, rememberFolder } from "../host/access";
+import {
+  besidePath, current, listFolder, lookupAmong, openerOf, sourceOf, stampOf, tracksOf,
+  type FolderFile, type FolderTrack, type Source,
+} from "../host/files";
+import { Watcher } from "../host/watch";
 import { AUDIO_EXTENSIONS, PairingError, completes, resolvePair, stem, XAS_EXTENSION, type Pair } from "../model/pairing";
 import { TimeRange, ZOOM_NOTCH } from "../model/range";
+import { failedText, kept, reloadedText, whatToReload, type Kept, type Stamp } from "../model/reload";
 import { XasModel } from "../model/signals";
 import { checksumsCheck, runChecks, type AudioFacts, type Check } from "../model/summary";
 import { Metre, nowRows } from "../model/time";
@@ -36,6 +42,7 @@ import { Menu } from "./menu";
 import { Banner, NONE, PageHeader, SidePanel, StatusBar } from "./parts";
 import { loadSettings, saveSettings, type Settings } from "./settings";
 import { StreamTree, Summary } from "./summary";
+import { TrackChooser } from "./tracks";
 import { Transport } from "./transport";
 
 interface LaneView {
@@ -71,6 +78,16 @@ export interface ViewerProbe {
   checks(): Check[];
   /** The text of the banner, a line per problem. */
   banner(): string[];
+  /** The status bar: its message and its "reloaded at". */
+  status(): [string, string];
+  /** The XAS file on view: its name, size, and whether it is watched. */
+  xas(): { name: string; size: number; watched: boolean; reads: number };
+  /** Opens files given as handles, as the picker would, with a folder granted to look beside them in. */
+  openHandles(handles: FileSystemFileHandle[], folder?: FileSystemDirectoryHandle): Promise<void>;
+  /** Grants a folder, as the folder picker would; returns the tracks listed. */
+  openFolder(dir: FileSystemDirectoryHandle): Promise<string[]>;
+  /** Opens a track of the folder granted, by its label. */
+  chooseTrack(label: string): Promise<void>;
 }
 
 export interface AudioProbe {
@@ -95,12 +112,21 @@ export interface AudioProbe {
 
 /** The audio of the track on view. */
 interface AudioSide {
-  file: File;
+  file: Source;
   buffer: AudioBuffer;
   rate: number;
   facts: AudioFacts;
   alignment: Alignment | null;
 }
+
+/** An XAS file read again after it changed on disk. */
+interface Rewritten {
+  request: number;
+  model: XasModel;
+  stamp: Stamp;
+}
+
+const CANNOT_WATCH = "this browser cannot watch the file";
 
 /** The pointer must move this far for a press to be a drag and not a click. */
 const DRAG = 3;
@@ -154,8 +180,20 @@ export class AppWindow {
   private readonly input: HTMLInputElement;
 
   // the track
-  private file: File | null = null;
-  private audioFile: File | null = null;
+  private readonly tracks: TrackChooser;
+  /** The two sides of the track on view, as handed over. */
+  private file: Source | null = null;
+  private audioFile: Source | null = null;
+  /** The number of the XAS file on view in the load worker, and its stamp when read. */
+  private xasRequest = 0;
+  private requests = 0;
+  private xasStamp: Stamp | null = null;
+  private xasReads = 0;
+  private watcher: Watcher<Rewritten> | null = null;
+  private reloadedAt = "";
+  /** The folder granted this visit and its files; the one of an earlier visit, not granted yet. */
+  private folder: { name: string; handle: FileSystemDirectoryHandle | null; files: FolderFile[] } | null = null;
+  private remembered: FileSystemDirectoryHandle | null = null;
   private model: XasModel | null = null;
   private audio: AudioSide | null = null;
   private audioError = "";
@@ -227,9 +265,10 @@ export class AppWindow {
     this.input.hidden = true;
     this.input.addEventListener("change", () => {
       const files = this.input.files ? Array.from(this.input.files) : [];
-      if (files.length) void this.openFiles(files);
+      if (files.length) void this.openFiles(files.map((f) => sourceOf(f)));
       this.input.value = "";
     });
+    this.tracks = new TrackChooser((t) => void this.openTrack(t));
     this.audioDialog = new AudioDialog({
       device: (id) => {
         this.change({ device: id });
@@ -240,8 +279,14 @@ export class AppWindow {
 
     this.menu = new Menu([
       ["File", [
-        { label: "Open…", keys: "Ctrl+O", action: () => this.input.click() },
-        { label: "Reload", keys: "F5", action: () => void this.reload(), enabled: () => this.file !== null },
+        { label: "Open…", keys: "Ctrl+O", action: () => this.openDialog() },
+        { label: "Open folder…", action: () => void this.pickFolder(), visible: canPickFolder },
+        {
+          label: () => `Tracks in ${this.folder?.name ?? this.remembered?.name ?? ""}…`,
+          action: () => void this.showTracks(),
+          visible: () => this.folder !== null || this.remembered !== null,
+        },
+        { label: "Reload", keys: "F5", action: () => void this.reload(), enabled: () => this.file !== null || this.audioFile !== null },
         "-",
         { label: "Export subset…", keys: "Ctrl+E", action: () => {}, enabled: () => false },
         { label: "Export again", keys: "Ctrl+Shift+E", action: () => {}, enabled: () => false },
@@ -340,11 +385,15 @@ export class AppWindow {
     this.root.append(
       this.menu.el, this.transport.el, this.navEl,
       this.pageList, split("left-split", "pageList", 1, false), pageEl, split("right-split", "side", -1, false), this.side.el,
-      this.status.el, this.input, this.help.el, this.audioDialog.el,
+      this.status.el, this.input, this.help.el, this.audioDialog.el, this.tracks.el,
     );
     parent.append(this.root);
 
     this.listen();
+    this.listenDrop();
+    void recallFolder().then((h) => {
+      this.remembered = h;
+    });
     this.applySizes();
     this.buildPages();
     this.updateParts();
@@ -386,11 +435,41 @@ export class AppWindow {
 
   // ------------------------------------------------------------------ files
 
+  /** Ctrl+O: the picker of handles where the browser has one (the file can then be watched), else the file input. */
+  private openDialog(): void {
+    if (!canPickFiles()) {
+      this.input.click();
+      return;
+    }
+    pickFiles(this.folder?.handle ?? undefined)
+      .then((sources) => {
+        if (sources?.length) void this.openSources(sources);
+      })
+      .catch((e: unknown) => {
+        this.message = e instanceof Error ? e.message : String(e);
+        this.updateParts();
+      });
+  }
+
+  /** Files handed over as handles: what lies beside them is looked for in the folder granted, when they are in it. */
+  private async openSources(sources: Source[]): Promise<void> {
+    const folder = this.folder;
+    const first = sources[0];
+    if (folder?.handle && first.handle) {
+      const path = await pathIn(folder.handle, first.handle);
+      if (path !== null) {
+        await this.openFiles(sources, besidePath(folder.files, path));
+        return;
+      }
+    }
+    await this.openFiles(sources);
+  }
+
   /** Opens one or two files (data.md, section 1): a pair, or the other side of the track on view. */
-  async openFiles(files: File[]): Promise<void> {
-    let pair: Pair<File>;
+  async openFiles(files: Source[], beside: Source[] = []): Promise<void> {
+    let pair: Pair<Source>;
     try {
-      pair = await resolvePair(files, lookupAmong(files));
+      pair = await resolvePair(files, lookupAmong(files, beside));
     } catch (e) {
       if (!(e instanceof PairingError)) throw e;
       this.message = e.message;
@@ -398,19 +477,38 @@ export class AppWindow {
       return;
     }
     const done = completes(pair, { audio: this.audioFile, xas: this.file });
+    if (!done) this.reloadedAt = "";
     // audio given to an XAS file: the XAS side stays. An XAS file given to
     // audio: both are loaded, since the part of the audio kept depends on it.
-    if (done && pair.audio) await this.load(done, { xas: false, audio: true, keep: true });
-    else await this.load(done ?? pair, { xas: true, audio: true, keep: false });
+    if (done && pair.audio) await this.load(done, { xas: false, audio: true, keep: kept("xas") });
+    else await this.load(done ?? pair, { xas: true, audio: true, keep: null });
   }
 
-  /** Reads the XAS file again, keeping what a reload keeps (data.md, section 5): the audio among them. */
+  /**
+   * *Reload* (F5; data.md, section 5): both files read again from the
+   * start, keeping the page, the range, the playhead and the ticks. A file
+   * handed over without a handle that can no longer be read is asked for
+   * again (window.md, section 9).
+   */
   async reload(): Promise<void> {
-    if (this.file) await this.load({ xas: this.file, audio: this.audioFile, note: this.note }, { xas: true, audio: false, keep: true });
+    if (!this.file && !this.audioFile) return;
+    for (const s of [this.file, this.audioFile]) {
+      if (!s || (await readable(s))) continue;
+      this.message = `${s.name} cannot be read again: open it again`;
+      this.updateParts();
+      this.openDialog();
+      return;
+    }
+    await this.load({ xas: this.file, audio: this.audioFile, note: this.note }, { xas: true, audio: true, keep: kept("by hand") });
   }
 
-  private async load(pair: Pair<File>, how: { xas: boolean; audio: boolean; keep: boolean }): Promise<void> {
+  /**
+   * A load (data.md, section 2). `keep` says what of the view stays
+   * (data.md, section 5); null for a new track.
+   */
+  private async load(pair: Pair<Source>, how: { xas: boolean; audio: boolean; keep: Kept | null }): Promise<void> {
     const load = ++this.loads;
+    this.stopWatching();
     this.loading = true;
     this.message = "";
     this.note = pair.note;
@@ -419,13 +517,14 @@ export class AppWindow {
     let verify: Promise<void> = Promise.resolve();
     if (how.xas) {
       this.file = pair.xas;
+      this.xasStamp = null;
       if (pair.xas) {
-        const read = await this.readXas(pair.xas, load, how.keep);
+        const request = await this.readXas(pair.xas, load, how.keep);
         if (load !== this.loads) return;
-        if (read) verify = this.verifyXas(load);
+        if (request) verify = this.verifyXas(request);
       } else {
         this.xasError = null;
-        this.setModel(null, false);
+        this.setModel(null, null);
       }
     }
     if (how.audio && pair.audio) await this.loadAudio(pair.audio, load);
@@ -433,6 +532,7 @@ export class AppWindow {
     if (load !== this.loads) return;
     this.loading = false;
     this.refreshChecks();
+    this.watch();
     this.panelsDirty = true;
     this.updateParts();
   }
@@ -451,41 +551,180 @@ export class AppWindow {
     });
   }
 
-  /** The XAS side, without its checksums. Returns whether it was read. */
-  private async readXas(file: File, load: number, keep: boolean): Promise<boolean> {
-    let bytes: ArrayBuffer;
+  /** Reads an XAS file in the load worker: its model, or the reader's message thrown. */
+  private async readModel(file: File): Promise<{ request: number; model: XasModel }> {
+    const bytes = await file.arrayBuffer();
+    const request = ++this.requests;
+    const reply = await this.ask({ type: "read", load: request, bytes }, [bytes]);
+    if (reply.type !== "read") throw new Error(reply.type === "error" ? reply.message : "unexpected reply");
+    this.xasReads++;
+    return { request, model: new XasModel(reply.file, file.name, file.size) };
+  }
+
+  /** The XAS side, without its checksums. Returns the number of its request when it was read, else 0. */
+  private async readXas(source: Source, load: number, keep: Kept | null): Promise<number> {
     try {
-      bytes = await file.arrayBuffer();
-    } catch (e) {
-      if (load !== this.loads) return false;
-      this.xasError = `${file.name}: ${e instanceof Error ? e.message : String(e)}`;
-      this.setModel(null, false);
-      return false;
-    }
-    const reply = await this.ask({ type: "read", load, bytes }, [bytes]);
-    if (load !== this.loads) return false;
-    if (reply.type === "read") {
+      const file = await current(source);
+      this.xasStamp = stampOf(file);
+      const { request, model } = await this.readModel(file);
+      if (load !== this.loads) return 0;
+      this.xasRequest = request;
       this.xasError = null;
-      this.setModel(new XasModel(reply.file, file.name, file.size), keep);
+      this.setModel(model, keep);
       this.updateParts();
-      return true;
+      return request;
+    } catch (e) {
+      if (load !== this.loads) return 0;
+      this.xasError = `${source.name}: ${e instanceof Error ? e.message : String(e)}`;
+      this.setModel(null, null);
+      return 0;
     }
-    this.xasError = `${file.name}: ${reply.type === "error" ? reply.message : "unexpected reply"}`;
-    this.setModel(null, false);
-    return false;
   }
 
   /** The checksums, reported as the fourth check. */
-  private async verifyXas(load: number): Promise<void> {
-    const verified = await this.ask({ type: "verify", load }, []);
-    if (load !== this.loads) return;
+  private async verifyXas(request: number): Promise<void> {
+    const verified = await this.ask({ type: "verify", load: request }, []);
+    if (request !== this.xasRequest) return;
     this.checksums = checksumsCheck(verified.type === "error" ? verified.message : null);
     this.refreshChecks();
     this.updateParts();
   }
 
+  // --------------------------------------------------------------- watching
+
+  /** Watches the XAS file on view where it came with a handle (data.md, section 5; window.md, section 9). */
+  private watch(): void {
+    this.stopWatching();
+    const s = this.file;
+    if (!s?.handle || !this.xasStamp) return;
+    const load = this.loads;
+    this.watcher = new Watcher<Rewritten>(
+      s.handle,
+      this.xasStamp,
+      async (file) => ({ ...(await this.readModel(file)), stamp: stampOf(file) }),
+      {
+        loaded: (r) => void this.rewritten(r, load),
+        failed: (error) => {
+          if (load !== this.loads) return;
+          this.message = failedText(error);
+          this.updateParts();
+        },
+      },
+    );
+    this.watcher.start();
+  }
+
+  private stopWatching(): void {
+    this.watcher?.stop();
+    this.watcher = null;
+  }
+
+  /**
+   * The XAS file was rewritten and read again. Made from the same audio,
+   * only the XAS side is replaced and playback goes on; else everything is
+   * loaded again, keeping the page, the range and the playhead.
+   */
+  private async rewritten(r: Rewritten, load: number): Promise<void> {
+    if (load !== this.loads) return;
+    const at = Date.now();
+    if (whatToReload(this.model?.source.sha256, r.model.source.sha256) === "xas") {
+      this.xasRequest = r.request;
+      this.xasStamp = r.stamp;
+      this.xasError = null;
+      this.message = "";
+      this.setModel(r.model, kept("xas"));
+      this.reloadedAt = reloadedText(at);
+      this.refreshChecks();
+      this.updateParts();
+      await this.verifyXas(r.request);
+      return;
+    }
+    this.reloadedAt = reloadedText(at);
+    await this.load({ xas: this.file, audio: this.audioFile, note: this.note }, { xas: true, audio: true, keep: kept("everything") });
+  }
+
+  // ---------------------------------------------------------------- folders
+
+  /** *Open folder…*: a folder granted, remembered for the next visit, and its tracks listed. */
+  private async pickFolder(): Promise<void> {
+    try {
+      const dir = await pickFolder();
+      if (dir) await this.grantFolder(dir);
+    } catch (e) {
+      this.message = e instanceof Error ? e.message : String(e);
+      this.updateParts();
+    }
+  }
+
+  private async grantFolder(dir: FileSystemDirectoryHandle): Promise<void> {
+    this.folder = { name: dir.name, handle: dir, files: await listFolder(dir) };
+    this.remembered = dir;
+    await rememberFolder(dir);
+    this.tracks.show(dir.name, tracksOf(this.folder.files), true);
+  }
+
+  /** *Tracks in …*: the folder granted listed again, or the one of an earlier visit, once the browser allows it again. */
+  private async showTracks(): Promise<void> {
+    const dir = this.folder?.handle ?? this.remembered;
+    if (!dir) {
+      if (this.folder) this.tracks.show(this.folder.name, tracksOf(this.folder.files), false);
+      return;
+    }
+    try {
+      if (!(await mayRead(dir, true))) {
+        this.message = `${dir.name}: the browser did not allow it to be read`;
+        this.updateParts();
+        return;
+      }
+      await this.grantFolder(dir);
+    } catch (e) {
+      this.message = `${dir.name}: ${e instanceof Error ? e.message : String(e)}`;
+      this.updateParts();
+    }
+  }
+
+  /** A track chosen from a folder: its XAS file (else its audio), its other side looked for in its own folder. */
+  private async openTrack(t: FolderTrack): Promise<void> {
+    const opener = openerOf(t);
+    await this.openFiles([opener.source], besidePath(this.folder?.files ?? [], opener.path));
+  }
+
+  /** Files or a folder dropped on the page (window.md, sections 7 and 9). */
+  private listenDrop(): void {
+    const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
+    this.root.addEventListener("dragover", (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      e.dataTransfer!.dropEffect = "copy";
+      this.root.classList.add("dropping");
+    });
+    this.root.addEventListener("dragleave", (e) => {
+      if (e.relatedTarget === null || !this.root.contains(e.relatedTarget as Node)) this.root.classList.remove("dropping");
+    });
+    this.root.addEventListener("drop", (e) => {
+      this.root.classList.remove("dropping");
+      if (!e.dataTransfer || !hasFiles(e)) return;
+      e.preventDefault();
+      readDrop(e.dataTransfer, listFolder)
+        .then(async (d) => {
+          if (d.kind === "files") await this.openSources(d.sources);
+          else if (d.kind === "folder") {
+            if (d.handle) await this.grantFolder(d.handle);
+            else {
+              this.folder = { name: d.name, handle: null, files: d.files };
+              this.tracks.show(d.name, tracksOf(d.files), false);
+            }
+          }
+        })
+        .catch((err: unknown) => {
+          this.message = err instanceof Error ? err.message : String(err);
+          this.updateParts();
+        });
+    });
+  }
+
   /** Forgets the audio on view; `file` is the one about to be decoded. */
-  private dropAudio(file: File | null): void {
+  private dropAudio(file: Source | null): void {
     this.engine?.close();
     this.engine = null;
     this.audio = null;
@@ -499,13 +738,13 @@ export class AppWindow {
   }
 
   /** The audio side (data.md, section 2, step 2; audio.md, sections 1 to 3). */
-  private async loadAudio(file: File, load: number): Promise<void> {
+  private async loadAudio(file: Source, load: number): Promise<void> {
     const model = this.model;
     const started = performance.now();
     this.updateParts();
     let decoded: Decoded;
     try {
-      const bytes = await file.arrayBuffer();
+      const bytes = await (await current(file)).arrayBuffer();
       if (load !== this.loads) return;
       const src = model?.source;
       const part = src ? { start: typeof src.start === "number" ? src.start : 0, duration: typeof src.duration === "number" ? src.duration : null } : null;
@@ -632,7 +871,13 @@ export class AppWindow {
     this.updateParts();
   }
 
-  private setModel(model: XasModel | null, keep: boolean): void {
+  /** The status bar's note on watching, when nothing else is said. */
+  private watchText(): string {
+    return this.file && !this.file.handle && !this.loading ? CANNOT_WATCH : "";
+  }
+
+  /** A new XAS side; `keep` says what of the view stays (data.md, section 5), null for a new track. */
+  private setModel(model: XasModel | null, keep: Kept | null): void {
     this.gpu.clear();
     this.model = model;
     this.metre = model ? new Metre(model) : null;
@@ -645,8 +890,12 @@ export class AppWindow {
     this.refreshChecks();
     const [t0, t1] = [this.range.t0, this.range.t1];
     this.range.reset(this.duration || 1);
-    if (keep) this.range.set(t0, t1);
-    else {
+    if (keep) {
+      this.range.set(t0, t1);
+      const s = this.state;
+      this.state = { page: s.page, stems: keep.stems ? s.stems : {}, heights: keep.heights ? s.heights : {}, ticked: keep.ticks ? s.ticked : [] };
+      this.selection = null;
+    } else {
       this.playhead = 0;
       this.engine?.seek(0);
       this.state = freshState();
@@ -819,7 +1068,7 @@ export class AppWindow {
       });
     }
     if (this.page?.tree) this.tree.update(this.model, this.state.ticked);
-    this.status.update(this.loading ? "Loading…" : this.message, "");
+    this.status.update(this.loading ? "Loading…" : this.message || this.watchText(), this.reloadedAt);
     this.panelsDirty = true;
     this.invalidate();
   }
@@ -1234,7 +1483,7 @@ export class AppWindow {
         if (!(target instanceof HTMLInputElement && (target.type === "checkbox" || target.type === "range"))) return;
       }
       if (this.help.el.open && e.key !== "F1") return;
-      if (this.audioDialog.el.open) return;
+      if (this.audioDialog.el.open || this.tracks.el.open) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const plain = !ctrl && !e.altKey;
       const k = e.key;
@@ -1250,7 +1499,7 @@ export class AppWindow {
       else if (ctrl && (k === "=" || k === "+")) this.zoomKey(0.5);
       else if (ctrl && (k === "-" || k === "_")) this.zoomKey(2);
       else if (k === "F5") void this.reload();
-      else if (ctrl && (k === "o" || k === "O")) this.input.click();
+      else if (ctrl && (k === "o" || k === "O")) this.openDialog();
       else if (ctrl && (k === "e" || k === "E")) {
         // export: W7
       } else if (k === "F1") this.help.toggle();
@@ -1318,6 +1567,21 @@ export class AppWindow {
       }),
       checks: () => this.checks.map((c) => ({ ...c })),
       banner: () => this.problems(),
+      status: () => [this.loading ? "Loading…" : this.message || this.watchText(), this.reloadedAt],
+      xas: () => ({ name: this.model?.fileName ?? "", size: this.file?.file.size ?? 0, watched: this.watcher?.watching ?? false, reads: this.xasReads }),
+      openHandles: async (handles, folder) => {
+        if (folder) this.folder = { name: folder.name, handle: folder, files: await listFolder(folder) };
+        await this.openSources(await Promise.all(handles.map(async (h) => sourceOf(await h.getFile(), h))));
+      },
+      openFolder: async (dir) => {
+        await this.grantFolder(dir);
+        this.tracks.el.close();
+        return tracksOf(this.folder!.files).map((t) => t.label);
+      },
+      chooseTrack: async (label) => {
+        const t = tracksOf(this.folder?.files ?? []).find((x) => x.label === label);
+        if (t) await this.openTrack(t);
+      },
     };
   }
 }
@@ -1329,6 +1593,17 @@ function yieldTask(): Promise<void> {
     ch.port1.onmessage = () => resolve();
     ch.port2.postMessage(0);
   });
+}
+
+/** Whether a file handed over can still be read: a `File` from the input cannot once the file changed. */
+async function readable(s: Source): Promise<boolean> {
+  try {
+    const f = await current(s);
+    await f.slice(0, 1).arrayBuffer();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function safeStorage(): Storage | null {

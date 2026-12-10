@@ -4,11 +4,12 @@ Being built. This folder will hold a viewer of `.xas` files that
 runs in a web browser: TypeScript, WebGL2 for the lanes, Web Audio for
 playback, and nothing to install. Milestones W0 (measurements), W1
 (the reader and the model, tested against the shared fixtures), W2
-(drawing a file), W3 (the window), W4 (audio) and W5 (the waveform
-and the spectrogram) are done (PLAN.md, sections 9 and 10): it opens
-an `.xas` file and its audio, shows the pages, panels and summary,
-checks the pair, plays it, and draws its waveform and spectrogram;
-folders, watching and export are not there yet.
+(drawing a file), W3 (the window), W4 (audio), W5 (the waveform and
+the spectrogram) and W6 (files) are done (PLAN.md, sections 9 and
+10): it opens an `.xas` file and its audio, or a folder of tracks,
+shows the pages, panels and summary, checks the pair, plays it, draws
+its waveform and spectrogram, and reloads the file when `bake`
+rewrites it; export is not there yet.
 
 - **What it does** is in [the specification](../spec/README.md), which
   it shares with the other viewers.
@@ -18,7 +19,7 @@ folders, watching and export are not there yet.
 ```
 npm install
 npx playwright install chromium firefox   # once, for the tests in a browser
-npm run dev              # the viewer on http://localhost: Open… an .xas file and its audio
+npm run dev              # the viewer on http://localhost: Open… or drop an .xas file and its audio, or a folder
 npm test                 # tests that need no browser
 npm run test:browser     # those that need one, in Chromium and Firefox
 npm run check            # types and lint

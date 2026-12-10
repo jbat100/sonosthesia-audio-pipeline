@@ -199,9 +199,20 @@ test.describe("window.md, section 7: input", () => {
     await expect(page.locator("dialog.help")).toContainText("Ctrl+Shift+E");
     await page.keyboard.press("F1");
     await expect(page.locator("dialog.help")).toBeHidden();
-    const chooser = page.waitForEvent("filechooser");
+    // Ctrl+O: the picker of handles where the browser has one (W6), else the file input
+    const picker = await v(page, () => {
+      const w = window as unknown as { showOpenFilePicker?: unknown; picked?: boolean };
+      if (typeof w.showOpenFilePicker !== "function") return false;
+      w.showOpenFilePicker = () => {
+        w.picked = true;
+        return Promise.reject(new DOMException("cancelled", "AbortError"));
+      };
+      return true;
+    });
+    const chooser = picker ? null : page.waitForEvent("filechooser");
     await page.keyboard.press("Control+o");
-    await chooser;
+    if (chooser) await chooser;
+    else await page.waitForFunction(() => (window as unknown as { picked?: boolean }).picked === true);
     // F5: the page, the range and the playhead stay
     await v(page, () => window.__viewer!.show("Structure"));
     await v(page, () => window.__viewer!.setRange(5, 15));

@@ -107,4 +107,14 @@ canvas.gl { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-ind
 .viewer .audio-dialog select, .viewer .audio-dialog input { background: var(--plane); color: var(--ink); border: 1px solid var(--axis); }
 .viewer .audio-dialog .latency { width: 6em; }
 .viewer .audio-dialog button { background: var(--axis); color: var(--ink); border: 0; padding: 4px 12px; cursor: pointer; }
+.viewer .tracks-dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--axis); width: 520px; }
+.viewer .tracks-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+.viewer .tracks-dialog h2 { font-size: 14px; margin: 0 0 8px; }
+.viewer .tracks-dialog .version { color: var(--secondary); }
+.viewer .tracks-dialog .track-list { display: flex; flex-direction: column; max-height: 60vh; overflow-y: auto; }
+.viewer .tracks-dialog .track { display: flex; justify-content: space-between; gap: 12px; background: none; color: var(--ink); border: 0; padding: 3px 6px; text-align: left; cursor: pointer; }
+.viewer .tracks-dialog .track:hover { background: var(--plane); }
+.viewer .tracks-dialog .track-kinds { color: var(--secondary); }
+.viewer .tracks-dialog .close { margin-top: 8px; background: var(--axis); color: var(--ink); border: 0; padding: 4px 12px; cursor: pointer; }
+.viewer.dropping::after { content: ""; position: fixed; inset: 0; border: 2px dashed var(--secondary); pointer-events: none; }
 .viewer [hidden] { display: none !important; }

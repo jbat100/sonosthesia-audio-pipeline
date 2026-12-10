@@ -45,6 +45,11 @@ export class Reloader<T> {
     return this.next !== null;
   }
 
+  /** When the next try is due, on the clock given; null when none is pending. */
+  get due(): number | null {
+    return this.next;
+  }
+
   /** Notes the stamp seen now. Returns whether the file differs from the
    * one last loaded; a change starts the waits again. */
   changed(now: Stamp | null): boolean {
