@@ -203,6 +203,16 @@ export function dumps(v: Py, indent?: number, level = 0): string {
   return open + inner + items.join("," + inner) + "\n" + " ".repeat(indent * level) + close;
 }
 
+/**
+ * json.dumps(v, ensure_ascii=False, separators=(",", ":")): a descriptor
+ * as the pipeline writes it. Every number reads back as the value it was.
+ */
+export function dumpsCompact(v: Py): string {
+  if (v === null || typeof v === "boolean" || typeof v === "number" || v instanceof PyFloat || typeof v === "string") return dumps(v);
+  if (Array.isArray(v)) return `[${v.map(dumpsCompact).join(",")}]`;
+  return `{${[...v].map(([k, x]) => `${jsonString(k)}:${dumpsCompact(x)}`).join(",")}}`;
+}
+
 /** The clock text of data.md, section 6: `mm:ss.mmm`, negative times as zero. */
 export function clockText(seconds: number): string {
   const s = Math.max(0, seconds);

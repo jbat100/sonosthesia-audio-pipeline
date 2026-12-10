@@ -116,5 +116,21 @@ canvas.gl { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-ind
 .viewer .tracks-dialog .track:hover { background: var(--plane); }
 .viewer .tracks-dialog .track-kinds { color: var(--secondary); }
 .viewer .tracks-dialog .close { margin-top: 8px; background: var(--axis); color: var(--ink); border: 0; padding: 4px 12px; cursor: pointer; }
+.viewer .export-dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--axis); width: 640px; }
+.viewer .export-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+.viewer .export-dialog h2 { font-size: 14px; margin: 0 0 8px; }
+.viewer .export-dialog .filter { width: 100%; box-sizing: border-box; background: var(--plane); color: var(--ink); border: 1px solid var(--axis); padding: 3px 6px; }
+.viewer .export-dialog .export-tree { height: 45vh; overflow: auto; margin: 6px 0; background: var(--plane); padding: 4px 6px; }
+.viewer .export-dialog .node { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.viewer .export-dialog .node .name { flex: 1; }
+.viewer .export-dialog .node .kind, .viewer .export-dialog .node .size { color: var(--secondary); }
+.viewer .export-dialog .node .size { min-width: 80px; text-align: right; }
+.viewer .export-dialog .component { padding-left: 18px; }
+.viewer .export-dialog .export-buttons, .viewer .export-dialog .export-end { display: flex; flex-wrap: wrap; gap: 6px; }
+.viewer .export-dialog .export-end { margin-top: 8px; }
+.viewer .export-dialog button { background: var(--axis); color: var(--ink); border: 0; padding: 4px 10px; cursor: pointer; }
+.viewer .export-dialog button:disabled { opacity: 0.5; cursor: default; }
+.viewer .export-dialog .musical { display: block; margin-top: 8px; }
+.viewer .export-dialog .notes { list-style: none; padding: 0; margin: 4px 0; color: var(--secondary); max-height: 8em; overflow: auto; }
 .viewer.dropping::after { content: ""; position: fixed; inset: 0; border: 2px dashed var(--secondary); pointer-events: none; }
 .viewer [hidden] { display: none !important; }

@@ -2,6 +2,9 @@
 
 import table from "../../../spec/pages.json";
 import { MIX, usedLabels, type Signal, type XasModel } from "./signals";
+import { globToRegExp } from "./pattern";
+
+export { globToRegExp };
 
 export type Renderer =
   | "curve" | "step" | "wrap" | "position" | "heatmap" | "trajectory"
@@ -125,31 +128,6 @@ export function laneKind(layers: Layer[]): LaneKind {
   return "value";
 }
 
-/** A shell pattern as fnmatchcase reads it: `*` matches full stops too. */
-export function globToRegExp(pattern: string): RegExp {
-  let out = "";
-  for (let i = 0; i < pattern.length; i++) {
-    const c = pattern[i];
-    if (c === "*") out += "[\\s\\S]*";
-    else if (c === "?") out += "[\\s\\S]";
-    else if (c === "[") {
-      let j = i + 1;
-      if (pattern[j] === "!") j++;
-      if (pattern[j] === "]") j++;
-      while (j < pattern.length && pattern[j] !== "]") j++;
-      if (j >= pattern.length) {
-        out += "\\[";
-        continue;
-      }
-      let body = pattern.slice(i + 1, j).replace(/\\/g, "\\\\");
-      i = j;
-      if (body.startsWith("!")) body = "^" + body.slice(1);
-      else if (body.startsWith("^")) body = "\\" + body;
-      out += `[${body}]`;
-    } else out += c.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-  }
-  return new RegExp(`^${out}$`);
-}
 
 function match(pattern: string, stem: string, names: string[]): string[] {
   const wanted = pattern.replaceAll("<stem>", stem);

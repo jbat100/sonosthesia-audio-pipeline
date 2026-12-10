@@ -171,6 +171,112 @@ async function listEntries(dir: FileSystemDirectoryEntry): Promise<FolderFile[]>
   return out;
 }
 
+// ------------------------------------------------------------------ saving
+
+interface SavePickers {
+  showSaveFilePicker?: (o?: PickerOptions & { suggestedName?: string }) => Promise<FileSystemFileHandle>;
+}
+
+/** Where a file is written: a handle from the save dialog, or a download under a name. */
+export interface SaveTarget {
+  name: string;
+  handle: FileSystemFileHandle | null;
+}
+
+export type SaveKind = "xas" | "selection";
+
+const SAVE_TYPES: Record<SaveKind, { description: string; accept: Record<string, string[]> }> = {
+  xas: { description: "XAS file", accept: { "application/octet-stream": [XAS_EXTENSION] } },
+  selection: { description: "Selection", accept: { "application/json": [".json"] } },
+};
+
+/** Whether the browser has a save dialog; elsewhere a file is downloaded under the name offered. */
+export const canPickSave = () => typeof (window as unknown as SavePickers).showSaveFilePicker === "function";
+
+/** The target of a save: the browser's dialog where it has one (null when cancelled), else a download. */
+export async function chooseSave(suggestedName: string, kind: SaveKind, startIn?: FileSystemHandle): Promise<SaveTarget | null> {
+  const w = window as unknown as SavePickers;
+  if (typeof w.showSaveFilePicker !== "function") return { name: suggestedName, handle: null };
+  try {
+    const handle = await w.showSaveFilePicker({
+      suggestedName,
+      id: kind,
+      ...(startIn ? { startIn } : {}),
+      types: [SAVE_TYPES[kind]],
+    });
+    return { name: handle.name, handle };
+  } catch (e) {
+    if (isAbort(e)) return null;
+    throw e;
+  }
+}
+
+/**
+ * Writes a file. Through a handle the browser writes beside the target and
+ * swaps on `close`, so a reader never sees half a file (export.md, section 3.3).
+ */
+export async function writeTo(t: SaveTarget, data: Uint8Array<ArrayBuffer> | string): Promise<void> {
+  if (t.handle) {
+    const w = await t.handle.createWritable();
+    try {
+      await w.write(data);
+      await w.close();
+    } catch (e) {
+      await w.abort().catch(() => undefined);
+      throw e;
+    }
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([data], { type: typeof data === "string" ? "application/json" : "application/octet-stream" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = t.name;
+  a.hidden = true;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** The choice of a text file still open, if any: ended with nothing when the next begins. */
+let pending: (() => void) | null = null;
+
+/**
+ * A text file chosen by the user (a selection): through the picker where
+ * there is one, else through a file input made for the choice, so that the
+ * page holds a single input of files (that of *Open…*).
+ */
+export async function chooseText(kind: SaveKind): Promise<{ name: string; text: string } | null> {
+  if (canPickFiles()) {
+    try {
+      const [h] = await pickers().showOpenFilePicker!({ id: kind, types: [SAVE_TYPES[kind]] });
+      const f = await h.getFile();
+      return { name: f.name, text: await f.text() };
+    } catch (e) {
+      if (isAbort(e)) return null;
+      throw e;
+    }
+  }
+  // `cancel` is not to be trusted (Firefox may send it before `change`)
+  pending?.();
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".json";
+  input.hidden = true;
+  document.body.append(input);
+  return new Promise((resolve) => {
+    const finish = (f: File | null) => {
+      input.remove();
+      pending = null;
+      if (!f) resolve(null);
+      else void f.text().then((text) => resolve({ name: f.name, text }), () => resolve(null));
+    };
+    input.addEventListener("change", () => finish(input.files?.[0] ?? null), { once: true });
+    pending = () => finish(null);
+    input.click();
+  });
+}
+
 // --------------------------------------------------------- remembered folder
 
 const DB = "sonosthesia-xas-viewer";

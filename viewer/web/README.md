@@ -5,11 +5,12 @@ runs in a web browser: TypeScript, WebGL2 for the lanes, Web Audio for
 playback, and nothing to install. Milestones W0 (measurements), W1
 (the reader and the model, tested against the shared fixtures), W2
 (drawing a file), W3 (the window), W4 (audio), W5 (the waveform and
-the spectrogram) and W6 (files) are done (PLAN.md, sections 9 and
-10): it opens an `.xas` file and its audio, or a folder of tracks,
-shows the pages, panels and summary, checks the pair, plays it, draws
-its waveform and spectrogram, and reloads the file when `bake`
-rewrites it; export is not there yet.
+the spectrogram), W6 (files) and W7 (export) are done (PLAN.md,
+sections 9 and 10): it opens an `.xas` file and its audio, or a
+folder of tracks, shows the pages, panels and summary, checks the pair,
+plays it, draws its waveform and spectrogram, reloads the file when
+`bake` rewrites it, and exports a subset of its signals. C15 waits
+for `fixtures/export/`.
 
 - **What it does** is in [the specification](../spec/README.md), which
   it shares with the other viewers.

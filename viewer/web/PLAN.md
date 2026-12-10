@@ -955,6 +955,20 @@ noticed (Firefox's 21 ms). Headless Chromium draws WebGL in software on
 the page's thread, so while playing (a frame per refresh) the watch
 waits for frames; headed, on the GPU, it does not.
 
+**W7, writing a subset** (P15): from *Export…* to the file written, on
+the reference track (6.2 MB), `TIMES=1 npx playwright test export -g P15`
+(headless, 2026-12-10). Chromium writes through a handle of the
+private file system, Firefox through a download.
+
+| | Chromium | Firefox |
+| --- | ---: | ---: |
+| Every signal (chunks copied) | 34 to 52 ms | 35 to 52 ms |
+| Three components of a stream (chunks written again) | 23 to 25 ms | 28 to 32 ms |
+
+P15 (1 s) is met many times over: the source is read again, the
+subset written in the load worker, and saved. The frames drawn meanwhile
+(P15 asks for none over P1) are measured at W8.
+
 ## 10. State
 
 | Milestone | State | Notes |
@@ -966,7 +980,7 @@ waits for frames; headed, on the GPU, it does not.
 | W4 Audio | Done 2026-12-10 | C9, C10 (with decision 11) and C13 pass in Chromium and Firefox. P14 and P6 are owed by ear. See *W4* below |
 | W5 Waveform and spectrogram | Done 2026-12-10 | C7 and C8 pass in `npm test`; P9 and P10 are met on Jonquilla and Anubis in Chromium and Firefox; the notes of Jonquilla's bass sit on their pitch over the spectrogram (by eye). See *W5* below |
 | W6 Files | Done 2026-12-10 | Opening, dropping, folders granted and remembered, pairing among what was handed over, watching and reload, in `test/browser/files.spec.ts` in Chromium and Firefox; P12 met (section 9). The loop with `bake` itself is owed by hand: there is no Python on this machine. See *W6* below |
-| W7 Export | Not started | Needs `fixtures/export/` for C15 |
+| W7 Export | Done 2026-12-10, C15 owed | The writer is tested against our own reader (conformance.md, section 3) in `npm test`; the panel, saving, the selection file and *Export again* in `test/browser/export.spec.ts` in Chromium and Firefox; P15 met. C15 waits for `fixtures/export/` (Phase 3, M2); opening a subset in the Qt viewer and the Unity reader is the owner's. See *W7* below |
 | W8 Performance | Not started | |
 | W9 Finish | Not started | |
 
@@ -1278,6 +1292,53 @@ system, whose handles behave as the picker's), `test/unit/host.test.ts`.
   the pickers themselves, a permission asked again in Chrome (the
   private file system needs none), and the loop with `bake` (no Python
   here). Each is the owner's, by hand, in Chrome.
+
+**W7, what was built.** `src/model/selection.ts` (pure): the
+selection file read and written, with the refusals of export.md,
+section 2.1; the signals of a file; `resolve` (sections 2.2 to 2.4: the
+signals kept in the order of the file, the patterns that matched
+nothing, the notes, and the plan of each stream kept: whole, or which
+components); the size of section 3.4. `src/xas/subset.ts` (pure):
+`writeSubset` from the bytes of the source: chunks of a stream kept
+whole copied as they are, others written again frame by frame from
+byte ranges, the index entries copied with their new place and sizes,
+the header and descriptor written again; the descriptor through
+`parsePy` and a compact `dumps` as the pipeline writes it
+(`dumpsCompact` in `src/model/pyfmt.ts`), so every number is written
+as it was. `src/xas/reader.ts` gained `readDescriptor` and
+`readIndexEntries` for it; `src/model/pattern.ts` holds the one
+matcher of pages and selections. The load worker writes the subset.
+`src/host/access.ts`: the save dialog where there is one (else a
+download under the name offered), writing through a handle, a text file
+chosen. `src/ui/export.ts`: the panel (the tree with sizes, the
+filter, the six buttons, *Keep musical time*, the total, the notes).
+The window: *Export subset…* (Ctrl+E), *Export again*
+(Ctrl+Shift+E), the refusal of the source as the target (by
+`isSameEntry`), the reload first when the source changed on disk,
+the status of section 4.2. Tests: `test/unit/subset.test.ts`,
+`test/browser/export.spec.ts`.
+
+**W7, what the next milestones should know:**
+
+- *C15 is owed.* Until `fixtures/export/` exists the writer is tested
+  against our reader: every kept signal reads back with the values it
+  had, every other is absent, every checksum is right, the C1 cases of
+  a kept signal answer as on the source, a selection without `keep`
+  gives the source's chunks byte for byte, and a subset of a subset
+  names the first file.
+- *Choices C15 will settle*, where export.md leaves room:
+  `subset.selection` is written with `keep` when the selection has
+  one, `drop` always (`[]` when none, as in the example of section
+  3.2) and `musicalTime`; the sources of a baked signal are joined
+  with `, ` in the order the recipe names them; `Not kept:` lists
+  positions in the order of the file; `subset.tool` is
+  `sonosthesia-xas-viewer-web` and the version of `package.json`.
+- *The panel's keep list* names signals, so its own patterns never miss:
+  only a selection file loaded can bring the note of an unmatched
+  pattern, which is shown until the ticks change.
+- *The total* is `fixed(KiB, 0)` and the share `fixed(%, 1)`.
+- *Opening a subset in the Qt viewer and the Unity reader* is the
+  owner's (no Python here; the Unity reader is in another repository).
 
 **Spec changes** since this plan was written:
 

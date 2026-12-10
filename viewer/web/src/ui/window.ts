@@ -19,7 +19,10 @@ import { planLane, pick, valueTicks, type LanePlan, type Tick } from "../model/l
 import { buildPages, freshState, pageOnView, type Page, type ViewState } from "../model/pages";
 import { cursorRows, cursorTime, selectionRows } from "../model/panels";
 import { clockText, fixed } from "../model/pyfmt";
-import { canPickFiles, canPickFolder, mayRead, pathIn, pickFiles, pickFolder, readDrop, recallFolder, rememberFolder } from "../host/access";
+import {
+  canPickFiles, canPickFolder, chooseSave, chooseText, mayRead, pathIn, pickFiles, pickFolder, readDrop, recallFolder, rememberFolder, writeTo,
+  type SaveTarget,
+} from "../host/access";
 import {
   besidePath, current, listFolder, lookupAmong, openerOf, sourceOf, stampOf, tracksOf,
   type FolderFile, type FolderTrack, type Source,
@@ -28,6 +31,7 @@ import { Watcher } from "../host/watch";
 import { AUDIO_EXTENSIONS, PairingError, completes, resolvePair, stem, XAS_EXTENSION, type Pair } from "../model/pairing";
 import { TimeRange, ZOOM_NOTCH } from "../model/range";
 import { failedText, kept, reloadedText, whatToReload, type Kept, type Stamp } from "../model/reload";
+import { SELECTION_EXTENSION, type Selection } from "../model/selection";
 import { XasModel } from "../model/signals";
 import { checksumsCheck, runChecks, type AudioFacts, type Check } from "../model/summary";
 import { Metre, nowRows } from "../model/time";
@@ -35,8 +39,9 @@ import type { DeriveReply, DeriveRequest } from "../workers/derive.worker";
 import type { LoadReply, LoadRequest } from "../workers/load.worker";
 import { endTransform, startTransform } from "../workers/pool";
 import { AudioDialog } from "./audio";
+import { ExportPanel, kib } from "./export";
 import { el } from "./dom";
-import { Help } from "./help";
+import { Help, VERSION } from "./help";
 import { AXIS_WIDTH, stackLanes, type LaneBox } from "./layout";
 import { Menu } from "./menu";
 import { Banner, NONE, PageHeader, SidePanel, StatusBar } from "./parts";
@@ -88,6 +93,9 @@ export interface ViewerProbe {
   openFolder(dir: FileSystemDirectoryHandle): Promise<string[]>;
   /** Opens a track of the folder granted, by its label. */
   chooseTrack(label: string): Promise<void>;
+  /** The export panel: its notes, and the time of the last export from *Export* to the file written, in ms. */
+  exportNotes(): string[];
+  exportMs(): number;
 }
 
 export interface AudioProbe {
@@ -181,6 +189,10 @@ export class AppWindow {
 
   // the track
   private readonly tracks: TrackChooser;
+  private readonly exportPanel: ExportPanel;
+  /** The last export, for *Export again* (export.md, section 4.3): the selection as data and the target. */
+  private exported: { selection: Selection; target: SaveTarget } | null = null;
+  private exportMs = 0;
   /** The two sides of the track on view, as handed over. */
   private file: Source | null = null;
   private audioFile: Source | null = null;
@@ -269,6 +281,21 @@ export class AppWindow {
       this.input.value = "";
     });
     this.tracks = new TrackChooser((t) => void this.openTrack(t));
+    this.exportPanel = new ExportPanel({
+      allPage: () => this.state.ticked,
+      thisPage: () => this.pageSignals(),
+      loadSelection: () => chooseText("selection"),
+      saveSelection: async (text) => {
+        const name = `${stem(this.file?.name ?? "selection")}${SELECTION_EXTENSION}`;
+        try {
+          const t = await chooseSave(name, "selection", this.file?.handle ?? undefined);
+          if (t) await writeTo(t, text);
+        } catch (e) {
+          this.say(`Could not write ${name}: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      },
+      exportNow: (selection) => void this.exportSubset(selection, false),
+    });
     this.audioDialog = new AudioDialog({
       device: (id) => {
         this.change({ device: id });
@@ -288,8 +315,8 @@ export class AppWindow {
         },
         { label: "Reload", keys: "F5", action: () => void this.reload(), enabled: () => this.file !== null || this.audioFile !== null },
         "-",
-        { label: "Export subset…", keys: "Ctrl+E", action: () => {}, enabled: () => false },
-        { label: "Export again", keys: "Ctrl+Shift+E", action: () => {}, enabled: () => false },
+        { label: "Export subset…", keys: "Ctrl+E", action: () => this.openExport(), enabled: () => this.model !== null },
+        { label: "Export again", keys: "Ctrl+Shift+E", action: () => this.exportAgain(), enabled: () => this.exported !== null && this.model !== null },
       ]],
       ["View", [
         { label: "Normalised", keys: "N", action: () => this.setNormalised(!this.settings.normalised), checked: () => this.settings.normalised },
@@ -385,7 +412,7 @@ export class AppWindow {
     this.root.append(
       this.menu.el, this.transport.el, this.navEl,
       this.pageList, split("left-split", "pageList", 1, false), pageEl, split("right-split", "side", -1, false), this.side.el,
-      this.status.el, this.input, this.help.el, this.audioDialog.el, this.tracks.el,
+      this.status.el, this.input, this.help.el, this.audioDialog.el, this.tracks.el, this.exportPanel.el,
     );
     parent.append(this.root);
 
@@ -477,7 +504,11 @@ export class AppWindow {
       return;
     }
     const done = completes(pair, { audio: this.audioFile, xas: this.file });
-    if (!done) this.reloadedAt = "";
+    if (!done) {
+      this.reloadedAt = "";
+      this.exported = null;
+      this.exportPanel.el.close();
+    }
     // audio given to an XAS file: the XAS side stays. An XAS file given to
     // audio: both are loaded, since the part of the audio kept depends on it.
     if (done && pair.audio) await this.load(done, { xas: false, audio: true, keep: kept("xas") });
@@ -641,6 +672,80 @@ export class AppWindow {
     }
     this.reloadedAt = reloadedText(at);
     await this.load({ xas: this.file, audio: this.audioFile, note: this.note }, { xas: true, audio: true, keep: kept("everything") });
+  }
+
+  // ----------------------------------------------------------------- export
+
+  /** *Export subset…* (export.md, section 4.1). */
+  private openExport(): void {
+    if (this.model) this.exportPanel.show(this.model);
+  }
+
+  /** *Export again* (section 4.3): the same selection, resolved again, to the same target. */
+  private exportAgain(): void {
+    if (this.exported && this.model) void this.exportSubset(this.exported.selection, true);
+  }
+
+  /** The signals the page on view draws (its stems chosen included). */
+  private pageSignals(): string[] {
+    const names: string[] = [];
+    for (const lane of this.page?.lanes ?? []) for (const l of lane.layers) if (l.signal && !names.includes(l.signal)) names.push(l.signal);
+    return names;
+  }
+
+  private say(message: string): void {
+    this.message = message;
+    this.updateParts();
+  }
+
+  /**
+   * Writes the subset (section 4.2): asks where, reads the source again
+   * (reloading first when it changed on disk, so that what is exported is
+   * what is shown), writes it in the load worker, and saves it.
+   */
+  private async exportSubset(selection: Selection, again: boolean): Promise<void> {
+    const src = this.file;
+    if (!src || !this.model) return;
+    const offered = `${stem(src.name)}.subset.xas`;
+    let target: SaveTarget | null;
+    try {
+      target = again && this.exported ? this.exported.target : await chooseSave(offered, "xas", src.handle ?? this.folder?.handle ?? undefined);
+    } catch (e) {
+      this.say(`Could not write ${offered}: ${e instanceof Error ? e.message : String(e)}`);
+      return;
+    }
+    if (!target) return;
+    if (target.handle && src.handle && (await target.handle.isSameEntry(src.handle))) {
+      this.say("The export would overwrite the file on view. Choose another name.");
+      return;
+    }
+    const started = performance.now();
+    try {
+      let file = await current(src);
+      if (src.handle && this.xasStamp && (file.lastModified !== this.xasStamp.modified || file.size !== this.xasStamp.size)) {
+        const { request, model } = await this.readModel(file);
+        await this.rewritten({ request, model, stamp: stampOf(file) }, this.loads);
+        file = await current(src);
+      }
+      const bytes = await file.arrayBuffer();
+      const reply = await this.ask(
+        { type: "subset", load: ++this.requests, bytes, selection, fileName: src.name, tool: { name: "sonosthesia-xas-viewer-web", version: VERSION } },
+        [bytes],
+      );
+      if (reply.type !== "subset") {
+        const reason = reply.type === "error" ? reply.message : "unexpected reply";
+        this.say(reason === "Nothing is selected." ? reason : `Could not write ${target.name}: ${reason}`);
+        return;
+      }
+      await writeTo(target, new Uint8Array(reply.bytes));
+      this.exportMs = performance.now() - started;
+      this.exported = { selection, target };
+      this.exportPanel.el.close();
+      const p = fixed((100 * reply.bytes.byteLength) / file.size, 1);
+      this.say(`Exported ${target.name}: ${reply.signals} signals, ${kib(reply.bytes.byteLength)} KiB (${p}% of ${src.name})`);
+    } catch (e) {
+      this.say(`Could not write ${target.name}: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 
   // ---------------------------------------------------------------- folders
@@ -1483,7 +1588,7 @@ export class AppWindow {
         if (!(target instanceof HTMLInputElement && (target.type === "checkbox" || target.type === "range"))) return;
       }
       if (this.help.el.open && e.key !== "F1") return;
-      if (this.audioDialog.el.open || this.tracks.el.open) return;
+      if (this.audioDialog.el.open || this.tracks.el.open || this.exportPanel.el.open) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const plain = !ctrl && !e.altKey;
       const k = e.key;
@@ -1501,7 +1606,8 @@ export class AppWindow {
       else if (k === "F5") void this.reload();
       else if (ctrl && (k === "o" || k === "O")) this.openDialog();
       else if (ctrl && (k === "e" || k === "E")) {
-        // export: W7
+        if (e.shiftKey) this.exportAgain();
+        else this.openExport();
       } else if (k === "F1") this.help.toggle();
       else done = false;
       if (done) e.preventDefault();
@@ -1578,6 +1684,8 @@ export class AppWindow {
         this.tracks.el.close();
         return tracksOf(this.folder!.files).map((t) => t.label);
       },
+      exportNotes: () => this.exportPanel.noteTexts(),
+      exportMs: () => this.exportMs,
       chooseTrack: async (label) => {
         const t = tracksOf(this.folder?.files ?? []).find((x) => x.label === label);
         if (t) await this.openTrack(t);

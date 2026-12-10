@@ -205,24 +205,24 @@ export function readHeader(bytes: Uint8Array): Header {
   return header;
 }
 
-/** Reads a whole file held in memory. Throws XasError on a refusal. */
-export function readXas(bytes: Uint8Array, options: ReadOptions = {}): XasFile {
-  const header = readHeader(bytes);
-  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-
+/** The descriptor, its checksum verified. */
+export function readDescriptor(bytes: Uint8Array, header: Header): { descriptor: Descriptor; descriptorText: string } {
   const dStart = header.descriptorOffset;
   const dEnd = dStart + header.descriptorSize;
   if (crc32c(bytes, dStart, dEnd) !== header.descriptorCrc32) {
     throw new XasError("XAS descriptor CRC mismatch");
   }
   const descriptorText = new TextDecoder().decode(bytes.subarray(dStart, dEnd));
-  let descriptor: Descriptor;
   try {
-    descriptor = parseJson(descriptorText) as Descriptor;
+    return { descriptor: parseJson(descriptorText) as Descriptor, descriptorText };
   } catch {
     throw new XasError("invalid XAS descriptor");
   }
+}
 
+/** The entries of the index in file order, its checksum verified. */
+export function readIndexEntries(bytes: Uint8Array, header: Header): IndexEntry[] {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const io = header.indexOffset;
   if (io + INDEX_HEADER_SIZE > bytes.length) throw new XasError("invalid XAS index");
   const count = v.getUint32(io + 12, true);
@@ -238,16 +238,10 @@ export function readXas(bytes: Uint8Array, options: ReadOptions = {}): XasFile {
   if (crc32c(bytes, eStart, eStart + count * INDEX_ENTRY_SIZE) !== v.getUint32(io + 24, true)) {
     throw new XasError("XAS index CRC mismatch");
   }
-
-  const byId = new Map<number, StreamDescriptor>();
-  const index = new Map<number, IndexEntry[]>();
-  for (const s of descriptor.streams) {
-    byId.set(s.id, s);
-    index.set(s.id, []);
-  }
+  const entries: IndexEntry[] = [];
   for (let i = 0; i < count; i++) {
     const o = eStart + i * INDEX_ENTRY_SIZE;
-    const entry: IndexEntry = {
+    entries.push({
       kind: v.getUint8(o),
       codec: v.getUint8(o + 1),
       streamId: v.getUint32(o + 4, true),
@@ -257,7 +251,25 @@ export function readXas(bytes: Uint8Array, options: ReadOptions = {}): XasFile {
       firstTick: big(v, o + 24),
       lastTick: big(v, o + 32),
       payloadSize: v.getUint32(o + 40, true),
-    };
+    });
+  }
+  return entries;
+}
+
+/** Reads a whole file held in memory. Throws XasError on a refusal. */
+export function readXas(bytes: Uint8Array, options: ReadOptions = {}): XasFile {
+  const header = readHeader(bytes);
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const { descriptor, descriptorText } = readDescriptor(bytes, header);
+  const entries = readIndexEntries(bytes, header);
+
+  const byId = new Map<number, StreamDescriptor>();
+  const index = new Map<number, IndexEntry[]>();
+  for (const s of descriptor.streams) {
+    byId.set(s.id, s);
+    index.set(s.id, []);
+  }
+  for (const entry of entries) {
     const list = index.get(entry.streamId);
     if (!list) throw new XasError(`index entry for unknown stream ${entry.streamId}`);
     list.push(entry);
