@@ -1,0 +1,14 @@
+# Each toolchain keeps its own ignore file beside its sources:
+# pipeline/, viewer/python/, viewer/web/ and viewer/rust/.
+# Only what sits at the root of the repository is listed here.
+
+# The Python environment shared by pipeline/ and viewer/python/
+.venv/
+
+# Leftovers of builds made at the root before the packages moved
+/dist/
+/build/
+/*.egg-info/
+
+# Editors
+.idea/

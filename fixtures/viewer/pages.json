@@ -1,0 +1,2465 @@
+{
+ "about": "Pages, lanes and layers of the Qt viewer for xas2/conformance.xas (viewer/spec/pages.md). `default` is a fresh view state; `ticked` has the streams of `tickedStreams` ticked on the All page, one of which is not in the file and is dropped.",
+ "file": "xas2/conformance.xas",
+ "stems": [],
+ "signals": [
+  {
+   "name": "mix.loudness",
+   "kind": "continuous",
+   "stream": "mix.features",
+   "badge": "estimated",
+   "renderer": "curve"
+  },
+  {
+   "name": "mix.peak",
+   "kind": "continuous",
+   "stream": "mix.features",
+   "badge": "estimated",
+   "renderer": "curve"
+  },
+  {
+   "name": "mix.centroid",
+   "kind": "continuous",
+   "stream": "mix.features",
+   "badge": "estimated",
+   "renderer": "curve"
+  },
+  {
+   "name": "director.tension",
+   "kind": "continuous",
+   "stream": "mix.features",
+   "badge": "estimated",
+   "renderer": "curve"
+  },
+  {
+   "name": "mix.flatness",
+   "kind": "continuous",
+   "stream": "mix.features",
+   "badge": "estimated",
+   "renderer": "curve"
+  },
+  {
+   "name": "bar.phase",
+   "kind": "continuous",
+   "stream": "mix.features",
+   "badge": "estimated",
+   "renderer": "wrap"
+  },
+  {
+   "name": "mix.spectrum",
+   "kind": "continuous",
+   "stream": "mix.features",
+   "badge": "estimated",
+   "renderer": "heatmap"
+  },
+  {
+   "name": "harmony.key",
+   "kind": "continuous",
+   "stream": "mix.features",
+   "badge": "estimated",
+   "renderer": "step"
+  },
+  {
+   "name": "bar.position",
+   "kind": "continuous",
+   "stream": "metre.position",
+   "badge": "score",
+   "renderer": "position"
+  },
+  {
+   "name": "beat.position",
+   "kind": "continuous",
+   "stream": "metre.position",
+   "badge": "score",
+   "renderer": "position"
+  },
+  {
+   "name": "pulse.position",
+   "kind": "continuous",
+   "stream": "metre.position",
+   "badge": "score",
+   "renderer": "position"
+  },
+  {
+   "name": "pulse.tempo",
+   "kind": "continuous",
+   "stream": "metre.tempo",
+   "badge": "score",
+   "renderer": "step"
+  },
+  {
+   "name": "beat.tempo",
+   "kind": "continuous",
+   "stream": "metre.tempo",
+   "badge": "score",
+   "renderer": "step"
+  },
+  {
+   "name": "phrase.position",
+   "kind": "continuous",
+   "stream": "structure.position",
+   "badge": "estimated",
+   "renderer": "position"
+  },
+  {
+   "name": "section.position",
+   "kind": "continuous",
+   "stream": "structure.position",
+   "badge": "estimated",
+   "renderer": "position"
+  },
+  {
+   "name": "timbre.position",
+   "kind": "continuous",
+   "stream": "timbre.position",
+   "badge": "estimated",
+   "renderer": "trajectory"
+  },
+  {
+   "name": "test.colour",
+   "kind": "continuous",
+   "stream": "timbre.position",
+   "badge": "estimated",
+   "renderer": "heatmap"
+  },
+  {
+   "name": "test.vector",
+   "kind": "continuous",
+   "stream": "timbre.position",
+   "badge": "estimated",
+   "renderer": "trajectory"
+  },
+  {
+   "name": "test.angle",
+   "kind": "continuous",
+   "stream": "timbre.position",
+   "badge": "estimated",
+   "renderer": "wrap"
+  },
+  {
+   "name": "bar.bars",
+   "kind": "segment",
+   "stream": "bar.bars",
+   "badge": "score",
+   "renderer": "bands"
+  },
+  {
+   "name": "beat.beats",
+   "kind": "point",
+   "stream": "beat.beats",
+   "badge": "score",
+   "renderer": "markers"
+  },
+  {
+   "name": "pulse.pulses",
+   "kind": "point",
+   "stream": "pulse.pulses",
+   "badge": "score",
+   "renderer": "markers"
+  },
+  {
+   "name": "drums.hits",
+   "kind": "point",
+   "stream": "drums.hits",
+   "badge": "estimated",
+   "renderer": "markers"
+  },
+  {
+   "name": "mix.onsets",
+   "kind": "point",
+   "stream": "mix.onsets",
+   "badge": "estimated",
+   "renderer": "markers"
+  },
+  {
+   "name": "bass.notes",
+   "kind": "point",
+   "stream": "bass.notes",
+   "badge": "estimated",
+   "renderer": "pianoroll"
+  },
+  {
+   "name": "director.accents",
+   "kind": "point",
+   "stream": "director.accents",
+   "badge": "estimated",
+   "renderer": "markers"
+  },
+  {
+   "name": "structure.sections",
+   "kind": "segment",
+   "stream": "structure.sections",
+   "badge": "estimated",
+   "renderer": "bands"
+  },
+  {
+   "name": "structure.roles",
+   "kind": "segment",
+   "stream": "structure.roles",
+   "badge": "estimated",
+   "renderer": "bands"
+  },
+  {
+   "name": "structure.phrases",
+   "kind": "segment",
+   "stream": "structure.phrases",
+   "badge": "estimated",
+   "renderer": "bands"
+  },
+  {
+   "name": "structure.drops",
+   "kind": "point",
+   "stream": "structure.drops",
+   "badge": "estimated",
+   "renderer": "markers"
+  },
+  {
+   "name": "harmony.chords",
+   "kind": "segment",
+   "stream": "harmony.chords",
+   "badge": "estimated",
+   "renderer": "bands"
+  },
+  {
+   "name": "layers.active",
+   "kind": "segment",
+   "stream": "layers.active",
+   "badge": "estimated",
+   "renderer": "bands"
+  },
+  {
+   "name": "baked.loudness.trailing",
+   "kind": "continuous",
+   "stream": "baked.loudness.trailing",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.loudness.centred",
+   "kind": "continuous",
+   "stream": "baked.loudness.centred",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.peak.maximum",
+   "kind": "continuous",
+   "stream": "baked.peak.maximum",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.peak.minimum",
+   "kind": "continuous",
+   "stream": "baked.peak.minimum",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.loudness.slope",
+   "kind": "continuous",
+   "stream": "baked.loudness.slope",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.loudness.bars",
+   "kind": "continuous",
+   "stream": "baked.loudness.bars",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.tension.ahead",
+   "kind": "continuous",
+   "stream": "baked.tension.ahead",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.loudness.coarse",
+   "kind": "continuous",
+   "stream": "baked.loudness.coarse",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.onset.density",
+   "kind": "continuous",
+   "stream": "baked.onset.density",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.kick.rate",
+   "kind": "continuous",
+   "stream": "baked.kick.rate",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.accent.rate",
+   "kind": "continuous",
+   "stream": "baked.accent.rate",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.drums.kick",
+   "kind": "continuous",
+   "stream": "baked.drums.kick",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.bar.arrive",
+   "kind": "continuous",
+   "stream": "baked.bar.arrive",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.snare.sum",
+   "kind": "continuous",
+   "stream": "baked.snare.sum",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.accent",
+   "kind": "continuous",
+   "stream": "baked.accent",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.hits.early",
+   "kind": "continuous",
+   "stream": "baked.hits.early",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.weight.pulse",
+   "kind": "continuous",
+   "stream": "baked.weight.pulse",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.bar.approach",
+   "kind": "continuous",
+   "stream": "baked.bar.approach",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.section.approach",
+   "kind": "continuous",
+   "stream": "baked.section.approach",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.drop.approach",
+   "kind": "continuous",
+   "stream": "baked.drop.approach",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.beat.since",
+   "kind": "continuous",
+   "stream": "baked.beat.since",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.bar.until",
+   "kind": "continuous",
+   "stream": "baked.bar.until",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.section.progress",
+   "kind": "continuous",
+   "stream": "baked.section.progress",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.kick.until",
+   "kind": "continuous",
+   "stream": "baked.kick.until",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.drop.until",
+   "kind": "continuous",
+   "stream": "baked.drop.until",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.phrase.since",
+   "kind": "continuous",
+   "stream": "baked.phrase.since",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.crest",
+   "kind": "continuous",
+   "stream": "baked.crest",
+   "badge": "baked",
+   "renderer": "curve"
+  },
+  {
+   "name": "baked.tension.ratio",
+   "kind": "continuous",
+   "stream": "baked.tension.ratio",
+   "badge": "baked",
+   "renderer": "curve"
+  }
+ ],
+ "tree": [
+  [
+   "mix.features",
+   [
+    "mix.loudness",
+    "mix.peak",
+    "mix.centroid",
+    "director.tension",
+    "mix.flatness",
+    "bar.phase",
+    "mix.spectrum",
+    "harmony.key"
+   ]
+  ],
+  [
+   "metre.position",
+   [
+    "bar.position",
+    "beat.position",
+    "pulse.position"
+   ]
+  ],
+  [
+   "metre.tempo",
+   [
+    "pulse.tempo",
+    "beat.tempo"
+   ]
+  ],
+  [
+   "structure.position",
+   [
+    "phrase.position",
+    "section.position"
+   ]
+  ],
+  [
+   "timbre.position",
+   [
+    "timbre.position",
+    "test.colour",
+    "test.vector",
+    "test.angle"
+   ]
+  ],
+  [
+   "bar.bars",
+   [
+    "bar.bars"
+   ]
+  ],
+  [
+   "beat.beats",
+   [
+    "beat.beats"
+   ]
+  ],
+  [
+   "pulse.pulses",
+   [
+    "pulse.pulses"
+   ]
+  ],
+  [
+   "drums.hits",
+   [
+    "drums.hits"
+   ]
+  ],
+  [
+   "mix.onsets",
+   [
+    "mix.onsets"
+   ]
+  ],
+  [
+   "bass.notes",
+   [
+    "bass.notes"
+   ]
+  ],
+  [
+   "director.accents",
+   [
+    "director.accents"
+   ]
+  ],
+  [
+   "structure.sections",
+   [
+    "structure.sections"
+   ]
+  ],
+  [
+   "structure.roles",
+   [
+    "structure.roles"
+   ]
+  ],
+  [
+   "structure.phrases",
+   [
+    "structure.phrases"
+   ]
+  ],
+  [
+   "structure.drops",
+   [
+    "structure.drops"
+   ]
+  ],
+  [
+   "harmony.chords",
+   [
+    "harmony.chords"
+   ]
+  ],
+  [
+   "layers.active",
+   [
+    "layers.active"
+   ]
+  ],
+  [
+   "baked.loudness.trailing",
+   [
+    "baked.loudness.trailing"
+   ]
+  ],
+  [
+   "baked.loudness.centred",
+   [
+    "baked.loudness.centred"
+   ]
+  ],
+  [
+   "baked.peak.maximum",
+   [
+    "baked.peak.maximum"
+   ]
+  ],
+  [
+   "baked.peak.minimum",
+   [
+    "baked.peak.minimum"
+   ]
+  ],
+  [
+   "baked.loudness.slope",
+   [
+    "baked.loudness.slope"
+   ]
+  ],
+  [
+   "baked.loudness.bars",
+   [
+    "baked.loudness.bars"
+   ]
+  ],
+  [
+   "baked.tension.ahead",
+   [
+    "baked.tension.ahead"
+   ]
+  ],
+  [
+   "baked.loudness.coarse",
+   [
+    "baked.loudness.coarse"
+   ]
+  ],
+  [
+   "baked.onset.density",
+   [
+    "baked.onset.density"
+   ]
+  ],
+  [
+   "baked.kick.rate",
+   [
+    "baked.kick.rate"
+   ]
+  ],
+  [
+   "baked.accent.rate",
+   [
+    "baked.accent.rate"
+   ]
+  ],
+  [
+   "baked.drums.kick",
+   [
+    "baked.drums.kick"
+   ]
+  ],
+  [
+   "baked.bar.arrive",
+   [
+    "baked.bar.arrive"
+   ]
+  ],
+  [
+   "baked.snare.sum",
+   [
+    "baked.snare.sum"
+   ]
+  ],
+  [
+   "baked.accent",
+   [
+    "baked.accent"
+   ]
+  ],
+  [
+   "baked.hits.early",
+   [
+    "baked.hits.early"
+   ]
+  ],
+  [
+   "baked.weight.pulse",
+   [
+    "baked.weight.pulse"
+   ]
+  ],
+  [
+   "baked.bar.approach",
+   [
+    "baked.bar.approach"
+   ]
+  ],
+  [
+   "baked.section.approach",
+   [
+    "baked.section.approach"
+   ]
+  ],
+  [
+   "baked.drop.approach",
+   [
+    "baked.drop.approach"
+   ]
+  ],
+  [
+   "baked.beat.since",
+   [
+    "baked.beat.since"
+   ]
+  ],
+  [
+   "baked.bar.until",
+   [
+    "baked.bar.until"
+   ]
+  ],
+  [
+   "baked.section.progress",
+   [
+    "baked.section.progress"
+   ]
+  ],
+  [
+   "baked.kick.until",
+   [
+    "baked.kick.until"
+   ]
+  ],
+  [
+   "baked.drop.until",
+   [
+    "baked.drop.until"
+   ]
+  ],
+  [
+   "baked.phrase.since",
+   [
+    "baked.phrase.since"
+   ]
+  ],
+  [
+   "baked.crest",
+   [
+    "baked.crest"
+   ]
+  ],
+  [
+   "baked.tension.ratio",
+   [
+    "baked.tension.ratio"
+   ]
+  ]
+ ],
+ "default": [
+  {
+   "name": "Overview",
+   "stems": [],
+   "stem": "",
+   "summary": true,
+   "tree": false,
+   "notes": false,
+   "lanes": [
+    {
+     "key": "Overview/0",
+     "title": "waveform",
+     "height": 70,
+     "kind": "wave",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "waveform",
+       "signal": null,
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "Overview/1",
+     "title": "spectrogram",
+     "height": 150,
+     "kind": "pitch",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "spectrogram",
+       "signal": null,
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "Overview/2",
+     "title": "loudness",
+     "height": 70,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "curve",
+       "signal": "mix.loudness",
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "Overview/3",
+     "title": "structure",
+     "height": 80,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "bands",
+       "signal": "structure.sections",
+       "options": {}
+      },
+      {
+       "renderer": "bands",
+       "signal": "structure.roles",
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "Overview/4",
+     "title": "bars and tempo",
+     "height": 80,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "bands",
+       "signal": "bar.bars",
+       "options": {
+        "label": "{number:.0f}"
+       }
+      },
+      {
+       "renderer": "step",
+       "signal": "pulse.tempo",
+       "options": {
+        "fit": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Overview/5",
+     "title": "harmony",
+     "height": 80,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "step",
+       "signal": "harmony.key",
+       "options": {}
+      },
+      {
+       "renderer": "bands",
+       "signal": "harmony.chords",
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "Overview/6",
+     "title": "layers",
+     "height": 80,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "gates",
+       "signal": "layers.active",
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "Overview/7",
+     "title": "accents",
+     "height": 102,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "director.accents",
+       "options": {
+        "filter": [
+         "level",
+         4.0
+        ],
+        "height": "level"
+       },
+       "rows": [
+        [
+         "director.accents",
+         "all",
+         0
+        ]
+       ]
+      },
+      {
+       "renderer": "markers",
+       "signal": "structure.drops",
+       "options": {},
+       "rows": [
+        [
+         "structure.drops",
+         "all",
+         0
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Signal",
+   "stems": [
+    "mix"
+   ],
+   "stem": "mix",
+   "summary": false,
+   "tree": false,
+   "notes": false,
+   "lanes": [
+    {
+     "key": "Signal/0",
+     "title": "loudness and peak",
+     "height": 90,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "curve",
+       "signal": "mix.loudness",
+       "options": {}
+      },
+      {
+       "renderer": "curve",
+       "signal": "mix.peak",
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "Signal/7",
+     "title": "spectrum",
+     "height": 120,
+     "kind": "heat",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "heatmap",
+       "signal": "mix.spectrum",
+       "options": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Onsets",
+   "stems": [
+    "mix"
+   ],
+   "stem": "mix",
+   "summary": false,
+   "tree": false,
+   "notes": false,
+   "lanes": [
+    {
+     "key": "Onsets/0",
+     "title": "waveform",
+     "height": 70,
+     "kind": "wave",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "waveform",
+       "signal": null,
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "Onsets/2",
+     "title": "onsets",
+     "height": 190,
+     "kind": "rows",
+     "options": {
+      "choice": true
+     },
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "mix.onsets",
+       "options": {},
+       "rows": [
+        [
+         "full",
+         "channel",
+         0
+        ],
+        [
+         "low",
+         "channel",
+         1
+        ],
+        [
+         "mid",
+         "channel",
+         2
+        ],
+        [
+         "high",
+         "channel",
+         3
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Time",
+   "stems": [],
+   "stem": "",
+   "summary": false,
+   "tree": false,
+   "notes": false,
+   "lanes": [
+    {
+     "key": "Time/0",
+     "title": "waveform",
+     "height": 70,
+     "kind": "wave",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "waveform",
+       "signal": null,
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "Time/1",
+     "title": "pulses, beats, bars",
+     "height": 124,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "pulse.pulses",
+       "options": {
+        "height": "weight"
+       },
+       "rows": [
+        [
+         "pulse.pulses",
+         "all",
+         0
+        ]
+       ]
+      },
+      {
+       "renderer": "markers",
+       "signal": "beat.beats",
+       "options": {
+        "height": "weight"
+       },
+       "rows": [
+        [
+         "beat.beats",
+         "all",
+         0
+        ]
+       ]
+      },
+      {
+       "renderer": "bands",
+       "signal": "bar.bars",
+       "options": {
+        "label": "{number:.0f}  {label}"
+       }
+      }
+     ]
+    },
+    {
+     "key": "Time/2",
+     "title": "phase",
+     "height": 90,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "position",
+       "signal": "bar.position",
+       "options": {}
+      },
+      {
+       "renderer": "position",
+       "signal": "beat.position",
+       "options": {}
+      },
+      {
+       "renderer": "position",
+       "signal": "pulse.position",
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "Time/3",
+     "title": "tempo",
+     "height": 80,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "step",
+       "signal": "pulse.tempo",
+       "options": {}
+      },
+      {
+       "renderer": "step",
+       "signal": "beat.tempo",
+       "options": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Drums",
+   "stems": [],
+   "stem": "",
+   "summary": false,
+   "tree": false,
+   "notes": false,
+   "lanes": [
+    {
+     "key": "Drums/0",
+     "title": "waveform",
+     "height": 70,
+     "kind": "wave",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "waveform",
+       "signal": null,
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "Drums/1",
+     "title": "hits",
+     "height": 150,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "drums.hits",
+       "options": {},
+       "rows": [
+        [
+         "kick",
+         "label",
+         0
+        ],
+        [
+         "snare",
+         "label",
+         1
+        ],
+        [
+         "hat",
+         "label",
+         2
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Structure",
+   "stems": [],
+   "stem": "",
+   "summary": false,
+   "tree": false,
+   "notes": false,
+   "lanes": [
+    {
+     "key": "Structure/0",
+     "title": "sections",
+     "height": 80,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "bands",
+       "signal": "structure.sections",
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "Structure/1",
+     "title": "roles",
+     "height": 80,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "bands",
+       "signal": "structure.roles",
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "Structure/2",
+     "title": "phrases",
+     "height": 80,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "bands",
+       "signal": "structure.phrases",
+       "options": {
+        "label": "{index:.0f}"
+       }
+      }
+     ]
+    },
+    {
+     "key": "Structure/4",
+     "title": "builds and drops",
+     "height": 80,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "structure.drops",
+       "options": {},
+       "rows": [
+        [
+         "structure.drops",
+         "all",
+         0
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "key": "Structure/5",
+     "title": "phase",
+     "height": 90,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "position",
+       "signal": "section.position",
+       "options": {}
+      },
+      {
+       "renderer": "position",
+       "signal": "phrase.position",
+       "options": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Harmony",
+   "stems": [],
+   "stem": "",
+   "summary": false,
+   "tree": false,
+   "notes": false,
+   "lanes": [
+    {
+     "key": "Harmony/0",
+     "title": "spectrogram, 55 Hz to 2 kHz",
+     "height": 200,
+     "kind": "pitch",
+     "options": {
+      "pitch_range": [
+       33.0,
+       95.0
+      ]
+     },
+     "layers": [
+      {
+       "renderer": "spectrogram",
+       "signal": null,
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "Harmony/2",
+     "title": "key",
+     "height": 80,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "step",
+       "signal": "harmony.key",
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "Harmony/3",
+     "title": "chords",
+     "height": 80,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "bands",
+       "signal": "harmony.chords",
+       "options": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Direction",
+   "stems": [],
+   "stem": "",
+   "summary": false,
+   "tree": false,
+   "notes": false,
+   "lanes": [
+    {
+     "key": "Direction/0",
+     "title": "accents",
+     "height": 234,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "director.accents",
+       "options": {
+        "rows": "level",
+        "height": "strength"
+       },
+       "rows": [
+        [
+         "level 5",
+         "attribute",
+         5
+        ],
+        [
+         "level 4",
+         "attribute",
+         4
+        ],
+        [
+         "level 3",
+         "attribute",
+         3
+        ],
+        [
+         "level 2",
+         "attribute",
+         2
+        ],
+        [
+         "level 1",
+         "attribute",
+         1
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "key": "Direction/2",
+     "title": "tension",
+     "height": 80,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "curve",
+       "signal": "director.tension",
+       "options": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Mood",
+   "stems": [],
+   "stem": "",
+   "summary": false,
+   "tree": false,
+   "notes": false,
+   "lanes": [
+    {
+     "key": "Mood/2",
+     "title": "timbre",
+     "height": 110,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "trajectory",
+       "signal": "timbre.position",
+       "options": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Baked",
+   "stems": [],
+   "stem": "",
+   "summary": false,
+   "tree": false,
+   "notes": false,
+   "lanes": [
+    {
+     "key": "Baked/baked.loudness.trailing",
+     "title": "baked.loudness.trailing",
+     "height": 70,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "curve",
+       "signal": "mix.loudness",
+       "options": {
+        "fit": true,
+        "dim": true
+       }
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.loudness.trailing",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.loudness.centred",
+     "title": "baked.loudness.centred",
+     "height": 70,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "curve",
+       "signal": "mix.loudness",
+       "options": {
+        "fit": true,
+        "dim": true
+       }
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.loudness.centred",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.peak.maximum",
+     "title": "baked.peak.maximum",
+     "height": 70,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "curve",
+       "signal": "mix.peak",
+       "options": {
+        "fit": true,
+        "dim": true
+       }
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.peak.maximum",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.peak.minimum",
+     "title": "baked.peak.minimum",
+     "height": 70,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "curve",
+       "signal": "mix.peak",
+       "options": {
+        "fit": true,
+        "dim": true
+       }
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.peak.minimum",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.loudness.slope",
+     "title": "baked.loudness.slope",
+     "height": 70,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "curve",
+       "signal": "mix.loudness",
+       "options": {
+        "fit": true,
+        "dim": true
+       }
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.loudness.slope",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.loudness.bars",
+     "title": "baked.loudness.bars",
+     "height": 70,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "curve",
+       "signal": "mix.loudness",
+       "options": {
+        "fit": true,
+        "dim": true
+       }
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.loudness.bars",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.tension.ahead",
+     "title": "baked.tension.ahead",
+     "height": 70,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "curve",
+       "signal": "director.tension",
+       "options": {
+        "fit": true,
+        "dim": true
+       }
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.tension.ahead",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.loudness.coarse",
+     "title": "baked.loudness.coarse",
+     "height": 70,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "curve",
+       "signal": "mix.loudness",
+       "options": {
+        "fit": true,
+        "dim": true
+       }
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.loudness.coarse",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.onset.density",
+     "title": "baked.onset.density",
+     "height": 190,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "mix.onsets",
+       "options": {
+        "fit": true,
+        "dim": true
+       },
+       "rows": [
+        [
+         "full",
+         "channel",
+         0
+        ],
+        [
+         "low",
+         "channel",
+         1
+        ],
+        [
+         "mid",
+         "channel",
+         2
+        ],
+        [
+         "high",
+         "channel",
+         3
+        ]
+       ]
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.onset.density",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.kick.rate",
+     "title": "baked.kick.rate",
+     "height": 146,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "drums.hits",
+       "options": {
+        "fit": true,
+        "dim": true
+       },
+       "rows": [
+        [
+         "kick",
+         "label",
+         0
+        ],
+        [
+         "snare",
+         "label",
+         1
+        ],
+        [
+         "hat",
+         "label",
+         2
+        ]
+       ]
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.kick.rate",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.accent.rate",
+     "title": "baked.accent.rate",
+     "height": 70,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "director.accents",
+       "options": {
+        "fit": true,
+        "dim": true
+       },
+       "rows": [
+        [
+         "director.accents",
+         "all",
+         0
+        ]
+       ]
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.accent.rate",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.drums.kick",
+     "title": "baked.drums.kick",
+     "height": 146,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "drums.hits",
+       "options": {
+        "fit": true,
+        "dim": true
+       },
+       "rows": [
+        [
+         "kick",
+         "label",
+         0
+        ],
+        [
+         "snare",
+         "label",
+         1
+        ],
+        [
+         "hat",
+         "label",
+         2
+        ]
+       ]
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.drums.kick",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.bar.arrive",
+     "title": "baked.bar.arrive",
+     "height": 70,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "bands",
+       "signal": "bar.bars",
+       "options": {
+        "fit": true,
+        "dim": true
+       }
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.bar.arrive",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.snare.sum",
+     "title": "baked.snare.sum",
+     "height": 146,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "drums.hits",
+       "options": {
+        "fit": true,
+        "dim": true
+       },
+       "rows": [
+        [
+         "kick",
+         "label",
+         0
+        ],
+        [
+         "snare",
+         "label",
+         1
+        ],
+        [
+         "hat",
+         "label",
+         2
+        ]
+       ]
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.snare.sum",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.accent",
+     "title": "baked.accent",
+     "height": 70,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "director.accents",
+       "options": {
+        "fit": true,
+        "dim": true
+       },
+       "rows": [
+        [
+         "director.accents",
+         "all",
+         0
+        ]
+       ]
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.accent",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.hits.early",
+     "title": "baked.hits.early",
+     "height": 146,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "drums.hits",
+       "options": {
+        "fit": true,
+        "dim": true
+       },
+       "rows": [
+        [
+         "kick",
+         "label",
+         0
+        ],
+        [
+         "snare",
+         "label",
+         1
+        ],
+        [
+         "hat",
+         "label",
+         2
+        ]
+       ]
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.hits.early",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.weight.pulse",
+     "title": "baked.weight.pulse",
+     "height": 146,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "drums.hits",
+       "options": {
+        "fit": true,
+        "dim": true
+       },
+       "rows": [
+        [
+         "kick",
+         "label",
+         0
+        ],
+        [
+         "snare",
+         "label",
+         1
+        ],
+        [
+         "hat",
+         "label",
+         2
+        ]
+       ]
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.weight.pulse",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.bar.approach",
+     "title": "baked.bar.approach",
+     "height": 70,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "bands",
+       "signal": "bar.bars",
+       "options": {
+        "fit": true,
+        "dim": true
+       }
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.bar.approach",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.section.approach",
+     "title": "baked.section.approach",
+     "height": 70,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "bands",
+       "signal": "structure.sections",
+       "options": {
+        "fit": true,
+        "dim": true
+       }
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.section.approach",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.drop.approach",
+     "title": "baked.drop.approach",
+     "height": 70,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "structure.drops",
+       "options": {
+        "fit": true,
+        "dim": true
+       },
+       "rows": [
+        [
+         "structure.drops",
+         "all",
+         0
+        ]
+       ]
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.drop.approach",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.beat.since",
+     "title": "baked.beat.since",
+     "height": 70,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "beat.beats",
+       "options": {
+        "fit": true,
+        "dim": true
+       },
+       "rows": [
+        [
+         "beat.beats",
+         "all",
+         0
+        ]
+       ]
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.beat.since",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.bar.until",
+     "title": "baked.bar.until",
+     "height": 70,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "bands",
+       "signal": "bar.bars",
+       "options": {
+        "fit": true,
+        "dim": true
+       }
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.bar.until",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.section.progress",
+     "title": "baked.section.progress",
+     "height": 70,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "bands",
+       "signal": "structure.sections",
+       "options": {
+        "fit": true,
+        "dim": true
+       }
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.section.progress",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.kick.until",
+     "title": "baked.kick.until",
+     "height": 146,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "drums.hits",
+       "options": {
+        "fit": true,
+        "dim": true
+       },
+       "rows": [
+        [
+         "kick",
+         "label",
+         0
+        ],
+        [
+         "snare",
+         "label",
+         1
+        ],
+        [
+         "hat",
+         "label",
+         2
+        ]
+       ]
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.kick.until",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.drop.until",
+     "title": "baked.drop.until",
+     "height": 70,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "structure.drops",
+       "options": {
+        "fit": true,
+        "dim": true
+       },
+       "rows": [
+        [
+         "structure.drops",
+         "all",
+         0
+        ]
+       ]
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.drop.until",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.phrase.since",
+     "title": "baked.phrase.since",
+     "height": 70,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "bands",
+       "signal": "structure.phrases",
+       "options": {
+        "fit": true,
+        "dim": true
+       }
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.phrase.since",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.crest",
+     "title": "baked.crest",
+     "height": 70,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "curve",
+       "signal": "mix.peak",
+       "options": {
+        "fit": true,
+        "dim": true
+       }
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.crest",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "Baked/baked.tension.ratio",
+     "title": "baked.tension.ratio",
+     "height": 70,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "curve",
+       "signal": "director.tension",
+       "options": {
+        "fit": true,
+        "dim": true
+       }
+      },
+      {
+       "renderer": "curve",
+       "signal": "baked.tension.ratio",
+       "options": {
+        "fit": true,
+        "strong": true
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "All",
+   "stems": [],
+   "stem": "",
+   "summary": false,
+   "tree": true,
+   "notes": false,
+   "lanes": []
+  }
+ ],
+ "tickedStreams": [
+  "mix.spectrum",
+  "bar.phase",
+  "timbre.position",
+  "bass.notes",
+  "drums.hits",
+  "structure.sections",
+  "bar.position",
+  "harmony.key",
+  "no.such.stream"
+ ],
+ "ticked": [
+  {
+   "name": "All",
+   "stems": [],
+   "stem": "",
+   "summary": false,
+   "tree": true,
+   "notes": false,
+   "lanes": [
+    {
+     "key": "All/mix.spectrum",
+     "title": "mix.spectrum",
+     "height": 110,
+     "kind": "heat",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "heatmap",
+       "signal": "mix.spectrum",
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "All/bar.phase",
+     "title": "bar.phase",
+     "height": 70,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "wrap",
+       "signal": "bar.phase",
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "All/timbre.position",
+     "title": "timbre.position",
+     "height": 100,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "trajectory",
+       "signal": "timbre.position",
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "All/bass.notes",
+     "title": "bass.notes",
+     "height": 240,
+     "kind": "pitch",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "pianoroll",
+       "signal": "bass.notes",
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "All/drums.hits",
+     "title": "drums.hits",
+     "height": 146,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "markers",
+       "signal": "drums.hits",
+       "options": {},
+       "rows": [
+        [
+         "kick",
+         "label",
+         0
+        ],
+        [
+         "snare",
+         "label",
+         1
+        ],
+        [
+         "hat",
+         "label",
+         2
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "key": "All/structure.sections",
+     "title": "structure.sections",
+     "height": 70,
+     "kind": "rows",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "bands",
+       "signal": "structure.sections",
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "All/bar.position",
+     "title": "bar.position",
+     "height": 70,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "position",
+       "signal": "bar.position",
+       "options": {}
+      }
+     ]
+    },
+    {
+     "key": "All/harmony.key",
+     "title": "harmony.key",
+     "height": 70,
+     "kind": "value",
+     "options": {},
+     "layers": [
+      {
+       "renderer": "step",
+       "signal": "harmony.key",
+       "options": {}
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "withoutXas": [
+  {
+   "name": "Overview",
+   "summary": true,
+   "lanes": [
+    {
+     "key": "Overview/0",
+     "title": "waveform",
+     "height": 90,
+     "layers": [
+      {
+       "renderer": "waveform",
+       "signal": null
+      }
+     ]
+    },
+    {
+     "key": "Overview/1",
+     "title": "spectrogram",
+     "height": 260,
+     "layers": [
+      {
+       "renderer": "spectrogram",
+       "signal": null
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,281 @@
+{
+ "about": "Waveform levels (viewer/spec/derived-data.md) of a signal made from integers: left[i] = ((i mod 1009) - 504) / 504 * (i / (samples - 1)), right[i] = ((i mod 37) - 18) / 36, as float32. level -1 means the samples themselves. Compare values to 1e-6.",
+ "sampleRate": 48000,
+ "samples": 1200003,
+ "channels": 2,
+ "levels": [
+  {
+   "blockSize": 16,
+   "blocks": 75001,
+   "samples": [
+    {
+     "block": 0,
+     "low": -0.5,
+     "high": -0.0
+    },
+    {
+     "block": 1,
+     "low": -0.055556,
+     "high": 0.361111
+    },
+    {
+     "block": 2,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 25000,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 37500,
+     "low": -0.277778,
+     "high": 0.163694
+    },
+    {
+     "block": 74999,
+     "low": -0.5,
+     "high": -0.083333
+    },
+    {
+     "block": 75000,
+     "low": -0.406745,
+     "high": 0.0
+    }
+   ]
+  },
+  {
+   "blockSize": 64,
+   "blocks": 18751,
+   "samples": [
+    {
+     "block": 0,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 1,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 2,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 6250,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 9375,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 18749,
+     "low": -0.533701,
+     "high": 0.5
+    },
+    {
+     "block": 18750,
+     "low": -0.406745,
+     "high": 0.0
+    }
+   ]
+  },
+  {
+   "blockSize": 256,
+   "blocks": 4688,
+   "samples": [
+    {
+     "block": 0,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 1,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 2,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 1562,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 2344,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 4686,
+     "low": -0.999749,
+     "high": 0.999748
+    },
+    {
+     "block": 4687,
+     "low": -0.660643,
+     "high": 0.5
+    }
+   ]
+  },
+  {
+   "blockSize": 1024,
+   "blocks": 1172,
+   "samples": [
+    {
+     "block": 0,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 1,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 2,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 390,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 586,
+     "low": -0.500295,
+     "high": 0.500294
+    },
+    {
+     "block": 1170,
+     "low": -0.998908,
+     "high": 0.998908
+    },
+    {
+     "block": 1171,
+     "low": -0.999749,
+     "high": 0.999748
+    }
+   ]
+  },
+  {
+   "blockSize": 4096,
+   "blocks": 293,
+   "samples": [
+    {
+     "block": 0,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 1,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 2,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 97,
+     "low": -0.5,
+     "high": 0.5
+    },
+    {
+     "block": 146,
+     "low": -0.501136,
+     "high": 0.501135
+    },
+    {
+     "block": 291,
+     "low": -0.996386,
+     "high": 0.996385
+    },
+    {
+     "block": 292,
+     "low": -0.999749,
+     "high": 0.999748
+    }
+   ]
+  }
+ ],
+ "queries": [
+  {
+   "first": 0,
+   "last": 1200003,
+   "pixels": 1200,
+   "level": 2,
+   "points": 4688,
+   "firstTime": 0.002667,
+   "lastTime": 25.0,
+   "lowest": -0.999749,
+   "highest": 0.999748
+  },
+  {
+   "first": 0,
+   "last": 1200003,
+   "pixels": 300,
+   "level": 3,
+   "points": 1172,
+   "firstTime": 0.010667,
+   "lastTime": 24.992,
+   "lowest": -0.999749,
+   "highest": 0.999748
+  },
+  {
+   "first": 480000,
+   "last": 528000,
+   "pixels": 1000,
+   "level": 0,
+   "points": 3000,
+   "firstTime": 10.000167,
+   "lastTime": 10.999833,
+   "lowest": -0.5,
+   "highest": 0.5
+  },
+  {
+   "first": 100000,
+   "last": 100900,
+   "pixels": 1500,
+   "level": -1,
+   "points": 900,
+   "firstTime": 2.083333,
+   "lastTime": 2.102063,
+   "lowest": -0.5,
+   "highest": 0.5
+  },
+  {
+   "first": 600000,
+   "last": 600064,
+   "pixels": 800,
+   "level": -1,
+   "points": 64,
+   "firstTime": 12.5,
+   "lastTime": 12.501312,
+   "lowest": -0.5,
+   "highest": 0.5
+  },
+  {
+   "first": 1199000,
+   "last": 1300000,
+   "pixels": 500,
+   "level": -1,
+   "points": 1003,
+   "firstTime": 24.979167,
+   "lastTime": 25.000042,
+   "lowest": -0.999749,
+   "highest": 0.999748
+  }
+ ]
+}

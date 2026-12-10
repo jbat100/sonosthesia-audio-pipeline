@@ -1,0 +1,409 @@
+{
+ "about": "Rows of the summary of the overview page for xas2/conformance.xas (viewer/spec/window.md).",
+ "file": "xas2/conformance.xas",
+ "header": [
+  [
+   "File",
+   "conformance.xas"
+  ],
+  [
+   "Format",
+   "XAS 2.0"
+  ],
+  [
+   "Duration",
+   "41.50 s"
+  ],
+  [
+   "Sample rate",
+   "48000 Hz"
+  ],
+  [
+   "Streams",
+   "46 in 68 chunks, 428 KiB"
+  ],
+  [
+   "Tool",
+   "sonosthesia_audio_pipeline 3.0.0.dev0"
+  ],
+  [
+   "Profile",
+   "conformance"
+  ],
+  [
+   "Licence mode",
+   "commercial"
+  ],
+  [
+   "Stems",
+   "none: "
+  ],
+  [
+   "Audio analysed",
+   "conformance"
+  ]
+ ],
+ "metadata": [
+  [
+   "metre",
+   "{\"tempo\": 240.0, \"source\": \"score\", \"signatures\": [\"4/4\", \"3/4\"]}"
+  ],
+  [
+   "structure",
+   "{\"form\": \"ABCBA\", \"sections\": 5, \"drops\": 2}"
+  ],
+  [
+   "conformance",
+   "{\"version\": 1, \"pipelineCommit\": \"86c8cce\"}"
+  ],
+  [
+   "integratedLoudness",
+   "-14.25"
+  ],
+  [
+   "title",
+   "\"Café ♪ \\\"quoted\\\" \\\\ slash\""
+  ],
+  [
+   "empty",
+   "{}"
+  ],
+  [
+   "flags",
+   "[true, false, null]"
+  ]
+ ],
+ "analysers": [
+  [
+   "conformance",
+   "conformance.synth",
+   "v1",
+   "permissive",
+   ""
+  ]
+ ],
+ "streams": [
+  [
+   "mix.features",
+   "continuous",
+   "8 component(s), a frame every 512 ticks (10.7 ms)",
+   "98.8 KiB",
+   "estimated"
+  ],
+  [
+   "metre.position",
+   "continuous",
+   "3 component(s), a frame every 512 ticks (10.7 ms)",
+   "45.6 KiB",
+   "score"
+  ],
+  [
+   "metre.tempo",
+   "continuous",
+   "2 component(s), a frame every 8192 ticks (170.7 ms)",
+   "1.9 KiB",
+   "score"
+  ],
+  [
+   "structure.position",
+   "continuous",
+   "2 component(s), a frame every 512 ticks (10.7 ms)",
+   "30.4 KiB",
+   "estimated"
+  ],
+  [
+   "timbre.position",
+   "continuous",
+   "4 component(s), a frame every 4096 ticks (85.3 ms)",
+   "11.4 KiB",
+   "estimated"
+  ],
+  [
+   "bar.bars",
+   "segment",
+   "24 segments",
+   "0.7 KiB",
+   "score"
+  ],
+  [
+   "beat.beats",
+   "point",
+   "86 events",
+   "2.0 KiB",
+   "score"
+  ],
+  [
+   "pulse.pulses",
+   "point",
+   "142 events",
+   "2.8 KiB",
+   "score"
+  ],
+  [
+   "drums.hits",
+   "point",
+   "138 events",
+   "2.7 KiB",
+   "estimated"
+  ],
+  [
+   "mix.onsets",
+   "point",
+   "320 events, channels full, low, mid, high",
+   "6.2 KiB",
+   "estimated"
+  ],
+  [
+   "bass.notes",
+   "point",
+   "90 events",
+   "1.8 KiB",
+   "estimated"
+  ],
+  [
+   "director.accents",
+   "point",
+   "138 events",
+   "2.7 KiB",
+   "estimated"
+  ],
+  [
+   "structure.sections",
+   "segment",
+   "5 segments",
+   "0.2 KiB",
+   "estimated"
+  ],
+  [
+   "structure.roles",
+   "segment",
+   "5 segments",
+   "0.1 KiB",
+   "estimated"
+  ],
+  [
+   "structure.phrases",
+   "segment",
+   "7 segments",
+   "0.1 KiB",
+   "estimated"
+  ],
+  [
+   "structure.drops",
+   "point",
+   "2 events",
+   "0.0 KiB",
+   "estimated"
+  ],
+  [
+   "harmony.chords",
+   "segment",
+   "24 segments",
+   "0.5 KiB",
+   "estimated"
+  ],
+  [
+   "layers.active",
+   "segment",
+   "4 segments, channels drums, bass",
+   "0.1 KiB",
+   "estimated"
+  ],
+  [
+   "baked.loudness.trailing",
+   "continuous",
+   "1 component(s), a frame every 1024 ticks (21.3 ms)",
+   "3.8 KiB",
+   "baked"
+  ],
+  [
+   "baked.loudness.centred",
+   "continuous",
+   "1 component(s), a frame every 2048 ticks (42.7 ms)",
+   "1.9 KiB",
+   "baked"
+  ],
+  [
+   "baked.peak.maximum",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.peak.minimum",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.loudness.slope",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "15.2 KiB",
+   "baked"
+  ],
+  [
+   "baked.loudness.bars",
+   "continuous",
+   "1 component(s), a frame every 8192 ticks (170.7 ms)",
+   "0.5 KiB",
+   "baked"
+  ],
+  [
+   "baked.tension.ahead",
+   "continuous",
+   "1 component(s), a frame every 1024 ticks (21.3 ms)",
+   "3.8 KiB",
+   "baked"
+  ],
+  [
+   "baked.loudness.coarse",
+   "continuous",
+   "1 component(s), a frame every 4096 ticks (85.3 ms)",
+   "0.5 KiB",
+   "baked"
+  ],
+  [
+   "baked.onset.density",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.kick.rate",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.accent.rate",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.drums.kick",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.bar.arrive",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.snare.sum",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.accent",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.hits.early",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.weight.pulse",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.bar.approach",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.section.approach",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.drop.approach",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.beat.since",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.bar.until",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.section.progress",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.kick.until",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.drop.until",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.phrase.since",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.crest",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ],
+  [
+   "baked.tension.ratio",
+   "continuous",
+   "1 component(s), a frame every 512 ticks (10.7 ms)",
+   "7.6 KiB",
+   "baked"
+  ]
+ ]
+}

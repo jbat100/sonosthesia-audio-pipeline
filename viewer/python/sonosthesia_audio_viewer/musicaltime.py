@@ -5,7 +5,7 @@ from typing import Optional
 
 import numpy as np
 
-from .document import XasData
+from .document import CONTINUOUS, SEGMENT, XasData
 
 NOW_STREAMS = (("section", "structure.sections"), ("role", "structure.roles"),
                ("phrase", "structure.phrases"), ("key", "harmony.key"),
@@ -93,7 +93,7 @@ def now(xas: XasData, t: float) -> list:
     reader = xas.reader
     for title, name in NOW_STREAMS:
         signal = xas.get(name)
-        if signal is None or len(signal.track) == 0:
+        if signal is None or signal.kind != SEGMENT or len(signal.track) == 0:
             continue
         try:
             record = reader.segment_at(name, t)
@@ -110,8 +110,9 @@ def now(xas: XasData, t: float) -> list:
         elif not label:
             label = f"{record['index'] + 1}"
         rows.append((title, label))
-    active = [name[:-len(".active")] for name, signal in xas.signals.items()
-              if name.endswith(".active") and float(reader.sample(name, t)) >= 0.5]
-    if any(name.endswith(".active") for name in xas.signals):
+    gates = [name for name, signal in xas.signals.items()
+             if name.endswith(".active") and signal.kind == CONTINUOUS]
+    active = [name[:-len(".active")] for name in gates if float(reader.sample(name, t)) >= 0.5]
+    if gates:
         rows.append(("layers", ", ".join(active) if active else "none"))
     return rows

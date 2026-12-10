@@ -1,0 +1,625 @@
+# Web viewer: plan
+
+A viewer of XAS files that runs in a browser, written in TypeScript and
+drawn with WebGL2. It does what [the specification](../spec/README.md)
+says and needs neither Python nor a server: the built viewer is a folder
+of static files.
+
+| | |
+| --- | --- |
+| State | Planned on 2026-12-10. Nothing is built: this folder holds this plan, a README and a `.gitignore` |
+| Written for | The agents and engineers who build it, starting from this document and the repository alone |
+| Next step | Milestone W0 (section 6) |
+
+## 1. How to use this plan
+
+1. Read [AGENTS.md](../../AGENTS.md) at the root. Its rules hold here:
+   commit and push only when asked, never push a tag, British spelling,
+   decisions with the owner are recorded and not reopened.
+2. Read the specification, all of it: [viewer/spec/](../spec/README.md).
+   It is about 1,800 lines and is the contract. This plan says how the
+   web version meets it and never repeats it.
+3. Read [schemas/xas2.md](../../schemas/xas2.md), sections 1 to 6.3 and
+   8: the bytes of a file and the reader operations a viewer needs.
+4. Read [fixtures/README.md](../../fixtures/README.md).
+5. Work the milestones of section 6 in order. Each says what to build,
+   which sections of the specification it covers and what must pass.
+6. Keep section 10 (state) and section 9 (measurements) up to date in
+   the same change as the work. The next agent starts from them.
+
+**When the specification is wrong or silent.** It was written from the
+Qt viewer ([viewer/python/](../python/)), which is the reference for
+behaviour: run it, or read its code (table in section 4.7). When the
+specification has to change, change it in the same piece of work, say
+so in section 10, and add a line to the *Spec changes* list of
+[the Rust plan](../rust/PLAN.md), section 10, so that the other
+implementation follows. Do not make the web version differ quietly.
+
+**When a fixture and the code disagree,** find out which is wrong before
+changing either ([conformance.md](../spec/conformance.md), section 4).
+Do not regenerate fixtures to make a test pass.
+
+## 2. Before starting
+
+Nothing of the web toolchain was installed on the owner's machine
+(Windows 11) on 2026-12-10: no Node.js, npm, bun or deno. Ask the owner
+before installing anything on it.
+
+| Needed | For | Note |
+| --- | --- | --- |
+| Node.js, the current long-term release, with npm | Build and tests | On Windows: `winget install OpenJS.NodeJS.LTS` |
+| The browsers of Playwright | Tests in a browser, the bench | `npx playwright install chromium firefox`, a download of a few hundred MB |
+| Chrome or Edge | The reference browser | Installed |
+| Python environment of the repository (`.venv`) | Only to regenerate fixtures or to run the Qt viewer beside this one | Not needed to build or test |
+
+Versions are not fixed by this plan. W0 picks the current stable release
+of each tool, pins exact versions in `package.json`, commits the lock
+file, and writes them in section 9.
+
+The page must be served over `http://localhost` or HTTPS. Opened from
+`file://` it has no module workers and no `crypto.subtle`.
+
+## 3. Stack
+
+| Part | Choice | Why |
+| --- | --- | --- |
+| Language | TypeScript, `strict` | The reader and the model are data code: types pay for themselves |
+| Build | Vite | Workers and a static build without configuration |
+| Tests without a browser | Vitest, in Node | C1 to C8, C11, C12 and the playhead are pure code |
+| Tests in a browser | Playwright (`@playwright/test`) | Decoding, WebGL, Web Audio, the bench |
+| Lanes, ruler, navigator | WebGL2, one context | Section 4.3 |
+| Everything else on screen | The DOM, without a framework | Section 4.4 |
+| Audio | Web Audio: `AudioBufferSourceNode` and `GainNode` | Section 4.5 |
+| Decoding | The browser's own (`decodeAudioData`), checked | Section 4.5 |
+| Hash | `crypto.subtle.digest` | Native speed |
+| Heavy work | Web Workers | Section 4.2 |
+| Files | File System Access API where there is one; file input and drop elsewhere | Section 4.6 |
+
+**No runtime dependency to begin with.** The built viewer is our code
+only. A dependency is added when a milestone shows the need (a WASM
+decoder is the likely one, section 7), with its licence recorded in
+section 8. The repository is MIT.
+
+**Browsers.** Chrome and Edge are the reference: everything works
+there. Firefox and Safari must show and play a track; they lack file
+watching and, in part, the choice of output device, as
+[window.md](../spec/window.md), section 9, allows.
+
+## 4. Design
+
+### 4.1 Layout of the folder
+
+```text
+viewer/web/
+  PLAN.md  README.md  package.json  tsconfig.json  vite.config.ts
+  index.html
+  src/
+    xas/       reader (header, descriptor, index, chunks, CRC-32C) and
+               the operations: sample, normalised, eventsIn, segmentAt
+    model/     signals, pages, musical time, Now, Cursor, Selection,
+               summary, checks, pairing, reload, texts of messages
+    derived/   waveform levels, levels for curves and images, FFT,
+               decimation, constant-Q transform
+    audio/     header sniffing, decoding, the part analysed, alignment,
+               engine, playhead clock, output device
+    gl/        context, programs, data on the processor, label atlas,
+               one module per renderer, the frame
+    ui/        window, transport, page list, header, banner, panels,
+               summary, tree, status, menu, keys, settings, help
+    host/      opening, dropping, folders, handles, watching
+    workers/   entry points of the workers
+    bench/     bench mode
+    main.ts
+  test/
+    unit/      Vitest: conformance C1 to C8, C11, C12, and unit tests
+    browser/   Playwright: C9, C10, C13, drawing smoke tests, bench
+```
+
+- `xas/`, `model/` and `derived/` import nothing of the browser (no
+  DOM, no WebGL, no Web Audio). That is what lets them run in Node and
+  in a worker, and what a test relies on.
+- The page table is imported from `../spec/pages.json`, not copied.
+- Tests read `../../fixtures/` by path. Nothing is copied from there.
+
+### 4.2 Threads
+
+| Thread | Does | Never does |
+| --- | --- | --- |
+| Main | Input, the DOM, one WebGL frame per display refresh, starting and stopping audio nodes | Parsing, hashing, level building, transforms, anything over a millisecond or two that is not drawing |
+| Load worker | Reads the XAS file: header, descriptor, index, every stream to typed arrays; later the checksums | |
+| Derive worker | Waveform levels, the peak envelope of the alignment check, levels for curves and images | |
+| Transform workers | The spectrogram, an octave each (section 4.8) | |
+| The browser's audio thread | Playback, through nodes | Run our code: there is no worklet in the design |
+
+- Typed arrays cross between threads by transfer, never by copy.
+- **The decoded audio is the exception.** `decodeAudioData` exists on
+  the main thread only and returns an `AudioBuffer` whose channels
+  cannot be transferred. The main thread hands the samples to the
+  derive worker in pieces of about a million samples
+  (`copyFromChannel` into a fresh array, then transfer), one piece per
+  task, so that no task copies for more than a millisecond or two.
+  With cross-origin isolation a `SharedArrayBuffer` would do it at
+  once; do not depend on it, the usual static hosts cannot send the
+  headers it needs.
+- Every message carries the number of its load
+  ([data.md](../spec/data.md), section 2). A result of an old load is
+  dropped on arrival.
+
+### 4.3 Drawing
+
+One `<canvas>` with one WebGL2 context lies under the whole window. The
+DOM is laid over it and is opaque except where a plot is. Each frame
+draws the navigator, the ruler and the lanes on view, each in its own
+viewport and scissor rectangle taken from the layout. One context means
+one copy of every texture, and no limit on the number of lanes.
+
+**The frame.** `requestAnimationFrame`, and a frame is drawn only when
+something changed: the view, the playhead, the page, the size, data
+arriving, the pointer over the playhead. A frame redraws everything on
+view from data already on the graphics processor. Nothing is kept from
+the frame before: if W0 shows this to be too slow, lanes are drawn to a
+texture and reused, and that is a fall-back, not the plan.
+
+**The technique** is that of [performance.md](../spec/performance.md),
+section 6. In WebGL2 terms:
+
+| What | How |
+| --- | --- |
+| Continuous signals, waveform | `RG32F` textures of (lowest, highest) per block, one texture per signal holding all its levels, laid out in rows of 4096 texels. One instanced draw per layer, an instance per pixel column, no vertex buffer but a unit quad. The vertex shader uses `texelFetch` |
+| Level factor | 4 for curves, as the waveform has. A column then reads at most five blocks |
+| Events (bands, gates, markers, notes, grid lines) | One vertex buffer per stream and renderer, an instance per record, sorted by start, with integer attributes (`vertexAttribIPointer`) for the start and the end in ticks. A frame draws the range of instances found by a binary search |
+| Images (heat map, spectrogram, colour strips) | `R8` or `RGBA8` textures in tiles of 4096 columns. A coarser copy is a texture of its own, made by us, before uploading, with the rule of [derived-data.md](../spec/derived-data.md), section 2.1. `generateMipmap` must not be used: it halves the rows too, and averages. `NEAREST` in time. Where a pixel covers several rows, the fragment shader takes the largest of them |
+| Colour maps | A 256 by 1 texture each |
+| Labels of segments | An atlas: each different text is drawn once with a 2D canvas at the scale of the display and packed in a texture. A label is an instance: its segment in ticks, its row, its rectangle in the atlas. The vertex shader places it 3 pixels inside the segment or the view and clips it to the segment |
+| Ruler labels and bar numbers | The same atlas, holding the ten digits, the colon and the full stop |
+| Axis labels, captions, the lane's waiting message | DOM. They change only when the page is built or the mode changes |
+| Playhead, grid | Lines drawn last in each viewport |
+
+Things that will bite:
+
+- **Precision.** Do all time arithmetic of a frame in JavaScript
+  numbers (doubles), and give the shaders the left edge as an integer
+  tick or frame and a fraction, plus pixels per tick. Subtract as
+  integers in the shader. A time in seconds as a 32-bit float is wrong
+  by tens of pixels at the closest zoom on a long track.
+- **No NaN or infinity in a texture.** Their handling in GLSL ES is not
+  defined. An empty block is stored as lowest `3e38`, highest `-3e38`
+  and tested with `lowest > highest`. Values that are not numbers are
+  made 0 when the stream is read ([data.md](../spec/data.md),
+  section 3).
+- **Breaks.** For `position`, `wrap` and pitch lines, prepare the array
+  that is drawn (phase taken, Hz converted, unvoiced frames emptied)
+  before the levels are built, so that an empty frame is empty at every
+  level. Keep, per block, whether it holds a wrap, so that a column is
+  not joined across one.
+- **The samples themselves.** Below 16 samples a pixel the waveform is
+  drawn from samples. Do not upload the track: keep a window of about
+  260,000 samples around the view in a texture and replace it when the
+  view leaves it.
+- **Texture size.** `MAX_TEXTURE_SIZE` may be as low as 2048 by the
+  standard and is 8192 or 16384 in practice. Read it, and lay rows and
+  tiles out to fit.
+- **Cutting a label.** `text` cuts a label with an ellipsis where it
+  does not fit. Cut at the pixel and draw the ellipsis as a second
+  instance. That differs from the Qt viewer, which cuts between
+  letters; note it when comparing.
+- **The display's scale.** The canvas is sized in device pixels
+  (`ResizeObserver` with `devicePixelContentBoxSize` where there is
+  one). Lines are a whole number of device pixels. The atlas is drawn
+  again when the scale changes.
+- **Losing the context.** On `webglcontextlost`, stop; on
+  `webglcontextrestored`, upload everything again from the arrays kept.
+- **Allocation.** No array, object or closure is made per frame in the
+  drawing path. Uniform values are written into arrays kept for that.
+
+**Vertical scrolling.** The lanes scroll in a container of the DOM, and
+the frame reads its offset. If plots are seen to trail their captions,
+take the scrolling over: keep the offset ourselves and move the
+captions with a transform in the same frame.
+
+**Picking** is done on arrays, not on the picture: the lane from the
+layout, then a binary search in its records
+([drawing.md](../spec/drawing.md), section 9).
+
+### 4.4 The window
+
+The DOM without a framework: the parts are few, and what changes often
+is text in known places.
+
+- One module per part of [window.md](../spec/window.md), section 1.
+  Each makes its elements once and has an `update` taking the state.
+- State lives in one place (`ui/window`), with a small publish and
+  subscribe of our own. No part reads another part.
+- Text that follows the playhead (position, tempo, the Now panel) is
+  written only when its string changes, at the rates the specification
+  gives: 30 a second for the transport, 10 for Now, at most 30 for
+  Cursor.
+- The layout is a CSS grid; the draggable boundaries are elements that
+  change the sizes of its tracks.
+- A browser has no menu bar of the system. A menu in the page reaches
+  everything the desktop menus do ([window.md](../spec/window.md),
+  sections 7 and 9).
+- Keys: one listener on the window, `preventDefault` on those the
+  viewer takes. Ctrl and wheel together is the pinch of a trackpad:
+  treat it as zoom.
+- Settings: one JSON value in `localStorage`. Folder handles: IndexedDB.
+- Colours and sizes come from [drawing.md](../spec/drawing.md),
+  section 2, as custom properties of CSS, shared with the shaders.
+
+### 4.5 Audio
+
+**Decoding.**
+
+1. Sniff the header ourselves to learn the sample rate, the channels
+   and the length before decoding: WAV, AIFF, FLAC, MP3 (the first
+   frame, and its Xing or LAME tag with the delay and the padding),
+   Ogg Vorbis (first and last page), M4A. This gives the length limit
+   of [audio.md](../spec/audio.md), section 1, the rate to decode at,
+   and what the length must be.
+2. Decode with `new OfflineAudioContext(2, 1, rate).decodeAudioData`.
+   A context at the rate of the file is what stops the browser from
+   resampling.
+3. Compare the length with step 1. Browsers have differed on whether
+   an MP3 comes back with the encoder's delay removed. If the length
+   is that of the whole frames, remove the delay and the padding the
+   tag gives.
+4. Run the alignment check ([audio.md](../spec/audio.md), section 3).
+   It is the judge: whatever a decoder did, a constant offset is found
+   and applied.
+5. Build one `AudioBuffer` in which sample `n` is tick `n`: the part
+   analysed, moved by the offset found. Everything after uses that
+   buffer and no arithmetic on offsets.
+
+If a supported browser fails C9 on a format after step 3, that format
+gets a decoder of our own, compiled to WASM and run in a worker
+(section 7, risk 1).
+
+**Playback** uses nodes only, so that the browser's audio thread does
+the work and drawing cannot make it stutter:
+
+| Action of [audio.md](../spec/audio.md), section 4 | Nodes |
+| --- | --- |
+| Play | A new `AudioBufferSourceNode` into a `GainNode` that ramps from 0 over 5 ms, `start(when, tick / rate)` |
+| Pause | Ramp to 0 over 5 ms, then `stop` |
+| Seek while playing | The old source ramps down while a new one ramps up |
+| Grain | A source of 50 ms whose gain follows a Hann curve (`setValueCurveAtTime`) |
+| Volume | One `GainNode` before the destination |
+| End | `onended` of the source, when it was not stopped by us |
+
+- The context is `new AudioContext({ sampleRate: rate, latencyHint:
+  "interactive" })`, made or resumed on the first press of play: a
+  browser refuses sound before a gesture.
+- **The playhead** ([audio.md](../spec/audio.md), section 5): each run
+  of playback records its starting tick and the context time of its
+  `start`. At a frame, `getOutputTimestamp()` gives the context time
+  for now, and the tick heard is `start tick + (context time - start
+  time - outputLatency - offset) * rate`, kept within the limits of
+  that section. The arithmetic is a pure function of those numbers and
+  is tested in Node.
+- **The engine takes its context as a parameter**, so that C13 runs it
+  on an `OfflineAudioContext` and reads the samples it produced.
+- Output device: `AudioContext.setSinkId` where there is one.
+
+### 4.6 Files
+
+| Way in | Gives | Watching |
+| --- | --- | --- |
+| `showOpenFilePicker`, `showDirectoryPicker` (Chrome, Edge) | Handles | Yes: `getFile()` once a second, compare `lastModified` and `size` |
+| Drop, with `getAsFileSystemHandle` (Chrome, Edge) | Handles | Yes |
+| Drop or `<input type="file">` elsewhere | `File` objects | No: the status bar says so |
+
+- **Pairing in a browser.** "The same folder" is what the user handed
+  over ([window.md](../spec/window.md), section 9). The pairing rules
+  of [data.md](../spec/data.md), section 1, are written against an
+  interface with two functions, *list the names beside this file* and
+  *open this name*, so that the same code serves a granted folder, a
+  set of dropped files, and the tests.
+- A folder granted is remembered (the handle in IndexedDB) and offered
+  again on the next visit; the browser asks the user again for the
+  permission, on a gesture.
+- The XAS file is read whole with `arrayBuffer()` and nothing is kept
+  open. The reload rules of [data.md](../spec/data.md), section 5, are
+  a state machine driven by a clock given to it, tested in Node.
+
+### 4.7 The reference code
+
+Where the Qt viewer does what a module here does. Read it for
+behaviour, not for structure.
+
+| Subject | Python |
+| --- | --- |
+| Reader, operations | `pipeline/sonosthesia_audio_pipeline/reader.py`, `xas.py` |
+| Signals, loading, checks | `viewer/python/sonosthesia_audio_viewer/document.py` |
+| Page table, resolving, renderer by rule | `…/layout.py` |
+| Pairing | `…/pairing.py` |
+| Musical time, Now panel | `…/musicaltime.py` |
+| Summary | `…/summary.py` |
+| Waveform levels | `…/pyramid.py` |
+| Spectrogram | `…/spectrogram.py`; the transform as specified is `reference_spectrogram` in `fixtures/generate.py` |
+| Alignment measure | `peak_match` in `fixtures/generate.py` |
+| Engine, clock | `…/engine.py`, `…/clock.py` |
+| Watching | `…/watcher.py` |
+| Renderers | `…/ui/items.py`, `…/ui/lanes.py` |
+| Window | `…/ui/window.py`, `transport.py`, `panels.py`, `navigator.py`, `pageview.py` |
+
+### 4.8 The spectrogram
+
+[derived-data.md](../spec/derived-data.md), section 3, defines it by a
+sum that is too slow to run and allows any method within a tolerance.
+The method to build:
+
+1. Rows are taken 36 at a time from the top. The top 36 are computed
+   on the signal as it is; each group below on the signal halved in
+   rate once more (a symmetric low-pass filter, then every other
+   sample), with the hop halved too: 512, 256, … 2.
+2. For a group, one FFT per column gives all 36 rows: each row is the
+   product of the spectrum with the transform of its window, which is
+   narrow and is kept as a short list of bins.
+3. Keep column `c` centred on sample `c * hop` through every halving:
+   the filter is symmetric and its delay is taken out.
+4. Values are scaled as section 3.2 has them, so that a steady sine
+   gives the same number by either method, then made 8-bit as section
+   3.3 says, with the peak of the whole grid.
+
+Each group is a job for a worker and takes the same number of FFTs.
+The signal of a group is transferred to its worker, so nothing is
+copied. `librosa.cqt` works this way and is within the tolerance (99.9%
+of the strong cells), so the method is known to pass; C8 says whether
+the code does.
+
+If JavaScript is too slow for P10, compile the transform to WASM. Do
+not start there.
+
+## 5. Tests
+
+| Run by | What |
+| --- | --- |
+| `npm test` | Vitest in Node: C1 to C8, C11, C12, the playhead arithmetic of C13, and unit tests |
+| `npm run test:browser` | Playwright, Chromium and Firefox: C9, C10, the rest of C13, a smoke test that every page of the conformance file draws without a WebGL error, and that an empty and a silent track do |
+| `npm run bench -- <audio> [xas]` | C14: Playwright starts Chromium on the bench mode and writes the JSON of [performance.md](../spec/performance.md), section 5 |
+| `npm run check` | `tsc --noEmit` and the linter |
+
+- A test names the conformance test it implements: `C5 musical time`.
+- Tests never fetch from the network.
+- Cases the fixtures lack (`text`, `gates`, per-stem pages:
+  [conformance.md](../spec/conformance.md), section 3) are written by
+  hand from the specification, as small descriptors built in the test.
+- **Frame times in a browser.** `performance.now()` around our own work
+  misses what the graphics process does afterwards. The bench
+  therefore records the time between frames as well, and Playwright
+  starts Chromium with the frame rate unlocked
+  (`--disable-frame-rate-limit --disable-gpu-vsync`; check that the
+  flags still exist) so that the time between frames is the cost of a
+  frame. Sound without a gesture needs
+  `--autoplay-policy=no-user-gesture-required`.
+- **A synthetic track** for the bench, made in the page when no file is
+  given (`?bench&synthetic=45`): fifty continuous signals of noise and
+  sines at the frame rate, two thousand labelled segments, twenty
+  thousand point events, thirty thousand notes and a spectrogram of
+  noise, for the number of minutes asked. It measures frames (P1 to
+  P5) on a long track without analysing one.
+
+## 6. Milestones
+
+Each ends with its tests passing, sections 9 and 10 updated, and
+nothing committed unless the owner asked. Sizes are relative.
+
+### W0. Measure (small, and it decides the rest)
+
+Answer the open questions with numbers before building. The code may
+be rough, but it goes where the real code will go, and what is kept is
+kept.
+
+| Question | Measure | Budget |
+| --- | --- | --- |
+| Is a frame fast enough? | The synthetic track at 5 and at 45 minutes, a page of 35 lanes of three curves each, with 300 labels on view and a spectrogram lane; centred follow, then zooming. On the built-in graphics, at scale 1 and at scale 2 | P1 to P4 |
+| Does the browser decode to the sample? | C9 on `fixtures/audio/` in Chromium and Firefox, and Safari when a Mac is at hand: length and clicks per file | [audio.md](../spec/audio.md), section 2 |
+| Is the transform fast enough? | The method of section 4.8 on five minutes of noise at 48 kHz, in workers | P10, less P9 |
+| Is loading fast enough? | Parsing `fixtures/track/drums.xas` and a real file; decoding and hashing a real MP3 of five minutes | P8, P9 |
+| Is the clock good? | A click track played with the playhead of section 4.5, by eye and ear | P14 |
+| How much memory? | The page with a real track loaded | P13 |
+
+Also: set the project up (section 4.1), pin versions, and have `npm
+test`, `npm run test:browser` and `npm run check` run on an empty
+suite.
+
+**Done when** section 9 holds the numbers, each open question has an
+answer, and the owner has seen them: the specification leaves it to
+the owner whether both viewers are then built
+([README](../spec/README.md), open point 5).
+
+### W1. Reader and model (medium)
+
+`xas/` and `model/`, no screen.
+
+- The reader at the basic level of [schemas/xas2.md](../../schemas/xas2.md),
+  section 5, with its refusals and messages; CRC-32C (Castagnoli, not
+  the CRC-32 of zip) as a table of our own.
+- Signals, stems, tuning ([data.md](../spec/data.md), section 3); the
+  page table resolved ([pages.md](../spec/pages.md)); musical time, the
+  Now panel, values under the pointer, the selection, the summary
+  ([data.md](../spec/data.md), sections 6 to 10); pairing and reload
+  as pure code (sections 1 and 5).
+- Frames of a stream are interleaved, with a codec per component: take
+  them apart once into one `Float32Array` per signal. Header fields of
+  64 bits are read with `getBigUint64` and made numbers.
+
+**Passes:** C1 to C6, C11, C12.
+
+### W2. Drawing a file (large)
+
+`gl/` and the least of `ui/` that shows a page: a file picker, the page
+list, the ruler, lanes. No audio.
+
+- The frame, the view, zoom and pan ([window.md](../spec/window.md),
+  sections 3 and 7).
+- Levels for curves and images
+  ([derived-data.md](../spec/derived-data.md), section 2).
+- Every renderer of [drawing.md](../spec/drawing.md), section 4, but
+  the waveform and the spectrogram; lane kinds and axes (section 3);
+  options (section 5); the label atlas; the ruler (section 6); the
+  grid and a playhead that is only a value (section 7); picking
+  (section 9).
+
+**Passes:** every page of the conformance file and of a real
+`standard` file draws; side by side with the Qt viewer the differences
+are listed in section 10 and settled. The frame times of W0 still hold
+with real renderers.
+
+### W3. The window (medium)
+
+The rest of [window.md](../spec/window.md): transport, navigator
+([drawing.md](../spec/drawing.md), section 8), header of a page,
+banner, the three panels, the summary, the tree of the "All" page,
+status bar, menu, keys, help, follow modes, settings.
+
+**Passes:** every row of the tables of [window.md](../spec/window.md),
+sections 7 and 8, checked by a Playwright test or, where that cannot
+be done, by hand and noted.
+
+### W4. Audio (large)
+
+`audio/`: sniffing, decoding, the part analysed, the hash, the checks
+of [data.md](../spec/data.md), section 4, the alignment check, the
+engine, the playhead, the output device, the latency offset.
+
+**Passes:** C9 and C10 in Chromium and Firefox; C13; P14 by eye and ear
+on a click track; no drop-out while a page is being drawn (P6).
+
+### W5. Waveform and spectrogram (medium)
+
+`derived/` and the two renderers of [drawing.md](../spec/drawing.md),
+section 4.6: waveform levels, the window of samples for the closest
+zoom, the transform of section 4.8 in workers, tiles and their coarser
+copies, the navigator's waveform, and the messages of a lane that
+waits ([data.md](../spec/data.md), section 2).
+
+**Passes:** C7, C8; a note of a real track sits on its pitch under the
+piano roll; P9 and P10.
+
+### W6. Files (medium)
+
+`host/`: opening, dropping, a folder granted and remembered, pairing
+in the browser, completing a track, loading in the order of
+[data.md](../spec/data.md), section 2, with each part shown when
+ready, reload on change and by hand.
+
+**Passes:** the loop of [data.md](../spec/data.md), section 5, by hand
+in Chrome: run `sonosthesia-audio bake` on a track on view and see the
+new file within P12, without a break in playback. In Firefox the
+status bar says there is no watching.
+
+### W7. Performance (medium)
+
+The bench mode of [performance.md](../spec/performance.md), section 5,
+as `?bench`; the run through Playwright; every budget measured on the
+reference track and the long track; what misses is fixed or recorded
+with its reason.
+
+**Passes:** C14, with P1 to P13 in section 9.
+
+### W8. Finish (small)
+
+- A page-by-page comparison with the Qt viewer on two real tracks.
+- The static build (`npm run build`), with relative paths so that it
+  runs from any folder of a host.
+- [README.md](README.md) for a user; [docs/Viewer.md](../../docs/Viewer.md)
+  and the state column of [the specification's README](../spec/README.md)
+  updated.
+- Putting the viewer on a public host is publishing. It is done when
+  the owner asks, not as part of this milestone.
+
+## 7. Risks
+
+| # | Risk | Seen in | If it happens |
+| --- | --- | --- | --- |
+| 1 | A browser's MP3 or Ogg decoding is not to the sample | W0, C9 | Step 3 of section 4.5 covers a delay left in. The alignment check covers any constant offset. Failing both, a WASM decoder in a worker for that format: check its licence against MIT, and its speed against P9 |
+| 2 | Per-pixel work on the Baked page is too much for built-in graphics at scale 2 | W0 | The technique costs per column, not per pixel. If a frame is still late, draw lanes to a texture and reuse it while only the playhead moves |
+| 3 | The transform misses P10 | W0 | WASM for the FFT and the kernels; more workers |
+| 4 | Text: thousands of different labels on a lyrics page | W2 | Draw labels into the atlas in slices of a few milliseconds, the ones on view first |
+| 5 | Memory on the long track: 45 minutes of stereo floats is 1 GB before anything else | W0 | A tab on a desktop is normally given that much. If it is not, there is no way round it: an `AudioBuffer` holds floats. The limit of [audio.md](../spec/audio.md), section 1, would then have to be lower in a browser, which is a change of the specification for the owner to decide |
+| 6 | The collector pauses a frame | W7 | Section 4.3, allocation. Find the source with the profiler, do not guess |
+| 7 | No watching outside Chrome and Edge | Known | Allowed by [window.md](../spec/window.md), section 9 |
+| 8 | A key belongs to the browser | W3 | Every action is also in the menu of the page |
+| 9 | Measuring frames wrongly | W0 | Section 5: the time between frames with the rate unlocked, not our own work alone |
+| 10 | A machine without a graphics processor draws WebGL in software | W7 | Say so in the status bar when the renderer reported is a software one; no budget holds there |
+
+## 8. Decisions
+
+Taken with the owner on 2026-12-10, in
+[the specification](../spec/README.md): Python is not required; there
+is a web version and a Rust version, each with a plan.
+
+Taken in writing this plan, without the owner. Each can be changed at
+W0:
+
+| # | Question | Decision |
+| --- | --- | --- |
+| 1 | Drawing | WebGL2, not WebGPU: it is in every browser, and nothing here needs more |
+| 2 | Framework for the window | None |
+| 3 | Decoding | The browser's, checked and corrected; a WASM decoder only where that fails |
+| 4 | Playback | Nodes of Web Audio, no worklet |
+| 5 | Runtime dependencies | None to begin with; each one added is listed here with its licence |
+| 6 | Reference browsers | Chrome and Edge; Firefox and Safari without watching |
+| 7 | Where the viewer is hosted | Not decided; nothing is published without the owner |
+
+Dependencies added:
+
+| Package | For | Licence | Milestone |
+| --- | --- | --- | --- |
+| | | | |
+
+**Open, for the owner:** whether the viewer is put on a public address
+(GitHub Pages would do: it is a static folder), and whether it should
+install as an application of the system, which would let a `.xas` file
+be opened with it from the file manager in Chrome and Edge.
+
+## 9. Measurements
+
+Filled by W0 and W7. One block per run: the date, the commit, the
+machine, the display and its scale, the browser and its version, the
+track.
+
+**Tools pinned** (W0):
+
+| Tool | Version |
+| --- | --- |
+| | |
+
+**Reference track and long track** (name, length, rate, profile,
+number of streams; the files are not committed):
+
+| Track | |
+| --- | --- |
+| | |
+
+**Decoding** (W0), per browser and file of `fixtures/audio/`: length,
+clicks, verdict.
+
+**Frames** (W0, W7), per page and mode: median, 95th percentile,
+largest, frames. Against P1 to P5.
+
+**Loading** (W0, W7): P7 to P13.
+
+## 10. State
+
+| Milestone | State | Notes |
+| --- | --- | --- |
+| W0 Measure | Not started | |
+| W1 Reader and model | Not started | |
+| W2 Drawing a file | Not started | |
+| W3 The window | Not started | |
+| W4 Audio | Not started | |
+| W5 Waveform and spectrogram | Not started | |
+| W6 Files | Not started | |
+| W7 Performance | Not started | |
+| W8 Finish | Not started | |
+
+**Spec changes** made by the Rust version that this one must follow:
+
+- None yet.
+
+**Differences from the Qt viewer** found when comparing, and how each
+was settled:
+
+- None yet.

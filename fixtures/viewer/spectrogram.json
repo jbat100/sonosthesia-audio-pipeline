@@ -1,0 +1,87 @@
+{
+ "about": "Reference spectrogram (viewer/spec/derived-data.md, section 3) of a signal made of gated sines and one click. spectrogram.u8 holds rows x columns bytes, row 0 (the lowest pitch) first, each row from column 0. A value is 0 at 80 dB below the loudest cell and 255 at the loudest.",
+ "sampleRate": 48000,
+ "samples": 96000,
+ "hop": 512,
+ "tuning": 0.0,
+ "tones": [
+  {
+   "hz": 55.0,
+   "amplitude": 0.3,
+   "first": 0,
+   "end": 96000
+  },
+  {
+   "hz": 220.0,
+   "amplitude": 0.4,
+   "first": 24000,
+   "end": 72000
+  },
+  {
+   "hz": 1760.0,
+   "amplitude": 0.2,
+   "first": 12000,
+   "end": 48000
+  },
+  {
+   "hz": 448.553883,
+   "amplitude": 0.2,
+   "first": 57600,
+   "end": 86400
+  },
+  {
+   "hz": 7040.0,
+   "amplitude": 0.1,
+   "first": 48000,
+   "end": 84000
+  }
+ ],
+ "clicks": [
+  {
+   "sample": 51200,
+   "amplitude": 0.9
+  }
+ ],
+ "signal": "y[i] = sum of amplitude * sin(2 pi hz i / sampleRate) for first <= i < end, plus amplitude at each click sample; float32",
+ "rows": 324,
+ "columns": 188,
+ "binsPerOctave": 36,
+ "lowMidi": 23.666667,
+ "expectedRows": [
+  {
+   "hz": 55.0,
+   "row": 28.0
+  },
+  {
+   "hz": 220.0,
+   "row": 100.0
+  },
+  {
+   "hz": 1760.0,
+   "row": 208.0
+  },
+  {
+   "hz": 448.553883,
+   "row": 137.0
+  },
+  {
+   "hz": 7040.0,
+   "row": 280.0
+  }
+ ],
+ "tolerance": {
+  "strong": 128,
+  "steps": 8,
+  "share": 0.98,
+  "rule": "of the cells whose reference value is at least `strong`, at least `share` are within `steps` of the reference"
+ },
+ "qtViewer": {
+  "cells": 60912,
+  "strongCells": 5241,
+  "strongWithin4": 0.907842,
+  "strongWithin8": 0.999428,
+  "strongWithin16": 1.0,
+  "strongWorst": 9,
+  "allWithin16": 0.969004
+ }
+}

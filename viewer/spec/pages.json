@@ -1,0 +1,861 @@
+{
+ "about": "The page table of the XAS viewer. Normative: see pages.md beside this file. The pages Baked and All are built by rule and follow these, in that order.",
+ "version": 1,
+ "pages": [
+  {
+   "name": "Overview",
+   "lanes": [
+    {
+     "title": "waveform",
+     "height": 70,
+     "layers": [
+      {
+       "pattern": "@waveform"
+      }
+     ]
+    },
+    {
+     "title": "spectrogram",
+     "height": 150,
+     "layers": [
+      {
+       "pattern": "@spectrogram"
+      }
+     ]
+    },
+    {
+     "title": "loudness",
+     "height": 70,
+     "layers": [
+      {
+       "pattern": "mix.loudness"
+      }
+     ]
+    },
+    {
+     "title": "structure",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "structure.sections"
+      },
+      {
+       "pattern": "structure.roles"
+      }
+     ]
+    },
+    {
+     "title": "bars and tempo",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "bar.bars",
+       "options": {
+        "label": "{number:.0f}"
+       }
+      },
+      {
+       "pattern": "pulse.tempo",
+       "options": {
+        "fit": true
+       }
+      }
+     ]
+    },
+    {
+     "title": "harmony",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "harmony.key"
+      },
+      {
+       "pattern": "harmony.chords"
+      }
+     ]
+    },
+    {
+     "title": "layers",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "*.active",
+       "renderer": "gates"
+      }
+     ]
+    },
+    {
+     "title": "accents",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "director.accents",
+       "options": {
+        "filter": [
+         "level",
+         4.0
+        ],
+        "height": "level"
+       }
+      },
+      {
+       "pattern": "director.climaxes"
+      },
+      {
+       "pattern": "structure.drops"
+      }
+     ]
+    },
+    {
+     "title": "lyrics",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "vocals.lines",
+       "renderer": "text"
+      }
+     ]
+    },
+    {
+     "title": "cues",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "cues"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Signal",
+   "perStem": true,
+   "lanes": [
+    {
+     "title": "loudness and peak",
+     "height": 90,
+     "layers": [
+      {
+       "pattern": "<stem>.loudness"
+      },
+      {
+       "pattern": "<stem>.peak"
+      }
+     ]
+    },
+    {
+     "title": "bands",
+     "height": 110,
+     "layers": [
+      {
+       "pattern": "<stem>.band.*"
+      }
+     ]
+    },
+    {
+     "title": "brightness, spread, rolloff",
+     "height": 220,
+     "layers": [
+      {
+       "pattern": "@spectrogram",
+       "options": {
+        "mix_only": true
+       }
+      },
+      {
+       "pattern": "<stem>.brightness",
+       "options": {
+        "on_pitch": true
+       }
+      },
+      {
+       "pattern": "<stem>.spread",
+       "options": {
+        "on_pitch": true
+       }
+      },
+      {
+       "pattern": "<stem>.rolloff",
+       "options": {
+        "on_pitch": true
+       }
+      }
+     ]
+    },
+    {
+     "title": "noisiness",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "<stem>.noisiness"
+      }
+     ]
+    },
+    {
+     "title": "flux",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "<stem>.flux"
+      }
+     ]
+    },
+    {
+     "title": "percussiveness, width, roughness",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "<stem>.percussiveness"
+      },
+      {
+       "pattern": "<stem>.width"
+      },
+      {
+       "pattern": "<stem>.roughness"
+      }
+     ]
+    },
+    {
+     "title": "balance",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "<stem>.balance",
+       "options": {
+        "line": 0.0
+       }
+      }
+     ]
+    },
+    {
+     "title": "spectrum",
+     "height": 120,
+     "layers": [
+      {
+       "pattern": "<stem>.spectrum"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Onsets",
+   "perStem": true,
+   "lanes": [
+    {
+     "title": "waveform",
+     "height": 70,
+     "layers": [
+      {
+       "pattern": "@waveform"
+      }
+     ]
+    },
+    {
+     "title": "flux",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "<stem>.flux"
+      }
+     ]
+    },
+    {
+     "title": "onsets",
+     "height": 160,
+     "layers": [
+      {
+       "pattern": "<stem>.onsets"
+      }
+     ],
+     "options": {
+      "choice": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "Time",
+   "lanes": [
+    {
+     "title": "waveform",
+     "height": 70,
+     "layers": [
+      {
+       "pattern": "@waveform"
+      }
+     ]
+    },
+    {
+     "title": "pulses, beats, bars",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "pulse.pulses",
+       "options": {
+        "height": "weight"
+       }
+      },
+      {
+       "pattern": "beat.beats",
+       "options": {
+        "height": "weight"
+       }
+      },
+      {
+       "pattern": "bar.bars",
+       "options": {
+        "label": "{number:.0f}  {label}"
+       }
+      }
+     ]
+    },
+    {
+     "title": "phase",
+     "height": 90,
+     "layers": [
+      {
+       "pattern": "bar.position"
+      },
+      {
+       "pattern": "beat.position"
+      },
+      {
+       "pattern": "pulse.position"
+      }
+     ]
+    },
+    {
+     "title": "tempo",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "pulse.tempo"
+      },
+      {
+       "pattern": "beat.tempo"
+      }
+     ]
+    },
+    {
+     "title": "confidence",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "pulse.confidence"
+      },
+      {
+       "pattern": "beat.confidence"
+      },
+      {
+       "pattern": "bar.confidence"
+      }
+     ]
+    },
+    {
+     "title": "tempo regions",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "tempo.regions",
+       "options": {
+        "label": "{tempo:.2f} /min"
+       }
+      }
+     ]
+    },
+    {
+     "title": "feel",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "beat.feel"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Layers",
+   "lanes": [
+    {
+     "title": "<stem>",
+     "height": 60,
+     "layers": [
+      {
+       "pattern": "<stem>.loudness",
+       "options": {
+        "fit": true
+       }
+      },
+      {
+       "pattern": "<stem>.active",
+       "renderer": "step",
+       "options": {
+        "fit": true
+       }
+      }
+     ],
+     "eachStem": true
+    },
+    {
+     "title": "count",
+     "height": 60,
+     "layers": [
+      {
+       "pattern": "layers.count"
+      }
+     ]
+    },
+    {
+     "title": "changes",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "layers.changes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Drums",
+   "lanes": [
+    {
+     "title": "waveform",
+     "height": 70,
+     "layers": [
+      {
+       "pattern": "@waveform"
+      }
+     ]
+    },
+    {
+     "title": "hits",
+     "height": 150,
+     "layers": [
+      {
+       "pattern": "drums.hits"
+      }
+     ]
+    },
+    {
+     "title": "kick and snare rate",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "drums.kick.rate"
+      },
+      {
+       "pattern": "drums.snare.rate"
+      }
+     ]
+    },
+    {
+     "title": "blast",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "drums.blast"
+      }
+     ]
+    },
+    {
+     "title": "patterns",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "drums.patterns"
+      }
+     ]
+    },
+    {
+     "title": "fills",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "drums.fills"
+      }
+     ]
+    },
+    {
+     "title": "density and syncopation",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "drums.density"
+      },
+      {
+       "pattern": "drums.syncopation"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Pitch",
+   "perStem": true,
+   "lanes": [
+    {
+     "title": "notes",
+     "height": 360,
+     "layers": [
+      {
+       "pattern": "@spectrogram",
+       "options": {
+        "toggle": true
+       }
+      },
+      {
+       "pattern": "<stem>.notes",
+       "renderer": "pianoroll"
+      },
+      {
+       "pattern": "<stem>.pitch",
+       "options": {
+        "on_pitch": true,
+        "voiced": "<stem>.voicing"
+       }
+      }
+     ]
+    },
+    {
+     "title": "voicing",
+     "height": 60,
+     "layers": [
+      {
+       "pattern": "<stem>.voicing"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Structure",
+   "lanes": [
+    {
+     "title": "sections",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "structure.sections"
+      }
+     ]
+    },
+    {
+     "title": "roles",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "structure.roles"
+      }
+     ]
+    },
+    {
+     "title": "phrases",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "structure.phrases",
+       "options": {
+        "label": "{index:.0f}"
+       }
+      }
+     ]
+    },
+    {
+     "title": "novelty",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "structure.novelty",
+       "options": {
+        "line": 0.5
+       }
+      }
+     ]
+    },
+    {
+     "title": "builds and drops",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "structure.builds"
+      },
+      {
+       "pattern": "structure.drops"
+      }
+     ]
+    },
+    {
+     "title": "phase",
+     "height": 90,
+     "layers": [
+      {
+       "pattern": "section.position"
+      },
+      {
+       "pattern": "phrase.position"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Harmony",
+   "lanes": [
+    {
+     "title": "spectrogram, 55 Hz to 2 kHz",
+     "height": 200,
+     "layers": [
+      {
+       "pattern": "@spectrogram"
+      }
+     ],
+     "options": {
+      "pitch_range": [
+       33.0,
+       95.0
+      ]
+     }
+    },
+    {
+     "title": "chroma",
+     "height": 110,
+     "layers": [
+      {
+       "pattern": "harmony.chroma"
+      }
+     ]
+    },
+    {
+     "title": "key",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "harmony.key"
+      }
+     ]
+    },
+    {
+     "title": "chords",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "harmony.chords"
+      }
+     ]
+    },
+    {
+     "title": "fifths",
+     "height": 90,
+     "layers": [
+      {
+       "pattern": "harmony.fifths"
+      }
+     ]
+    },
+    {
+     "title": "clarity",
+     "height": 60,
+     "layers": [
+      {
+       "pattern": "harmony.clarity"
+      }
+     ]
+    },
+    {
+     "title": "majorness",
+     "height": 60,
+     "layers": [
+      {
+       "pattern": "harmony.majorness",
+       "options": {
+        "line": 0.0
+       }
+      }
+     ]
+    },
+    {
+     "title": "tension",
+     "height": 60,
+     "layers": [
+      {
+       "pattern": "harmony.tension"
+      }
+     ]
+    },
+    {
+     "title": "rate",
+     "height": 60,
+     "layers": [
+      {
+       "pattern": "harmony.rate"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Direction",
+   "lanes": [
+    {
+     "title": "accents",
+     "height": 170,
+     "layers": [
+      {
+       "pattern": "director.accents",
+       "options": {
+        "rows": "level",
+        "height": "strength"
+       }
+      }
+     ]
+    },
+    {
+     "title": "climaxes",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "director.climaxes"
+      }
+     ]
+    },
+    {
+     "title": "tension",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "director.tension"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Mood",
+   "lanes": [
+    {
+     "title": "arousal and valence",
+     "height": 100,
+     "layers": [
+      {
+       "pattern": "mood.arousal"
+      },
+      {
+       "pattern": "mood.valence"
+      }
+     ]
+    },
+    {
+     "title": "axis",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "mood.axis.*",
+       "options": {
+        "line": 0.0
+       }
+      }
+     ],
+     "split": true
+    },
+    {
+     "title": "timbre",
+     "height": 110,
+     "layers": [
+      {
+       "pattern": "timbre.position"
+      }
+     ]
+    },
+    {
+     "title": "semantic",
+     "height": 110,
+     "layers": [
+      {
+       "pattern": "semantic.position"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Lyrics",
+   "lanes": [
+    {
+     "title": "lines",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "vocals.lines",
+       "renderer": "text"
+      }
+     ]
+    },
+    {
+     "title": "words",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "vocals.words",
+       "renderer": "text"
+      }
+     ]
+    },
+    {
+     "title": "score notes",
+     "height": 260,
+     "layers": [
+      {
+       "pattern": "score.notes",
+       "renderer": "pianoroll"
+      }
+     ]
+    },
+    {
+     "title": "score hits",
+     "height": 130,
+     "layers": [
+      {
+       "pattern": "score.hits"
+      }
+     ]
+    },
+    {
+     "title": "score markers",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "score.markers"
+      }
+     ]
+    },
+    {
+     "title": "score lyrics",
+     "height": 80,
+     "layers": [
+      {
+       "pattern": "score.lyrics"
+      }
+     ]
+    },
+    {
+     "title": "alignment",
+     "height": 70,
+     "layers": [
+      {
+       "pattern": "alignment.confidence"
+      }
+     ],
+     "options": {
+      "spans": [
+       "alignment",
+       "unaligned"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

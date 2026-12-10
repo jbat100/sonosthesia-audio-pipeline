@@ -3,7 +3,7 @@
 Sonosthesia Streaming Audio Analysis format, version 2. File extension `.xas`.
 
 This document specifies the bytes of a file and what a reader must compute
-from them. The Python reference is `sonosthesia_audio_pipeline/xas.py`
+from them. The Python reference is `pipeline/sonosthesia_audio_pipeline/xas.py`
 (container), `ops.py` (reader operations) and `reader.py` (a whole reader).
 The signals a file can carry are listed in [docs/Signals.md](../docs/Signals.md);
 the format itself does not know them.
@@ -428,4 +428,6 @@ computes from the `recipe` of each baked stream equal the stored stream, up
 to the quantisation of the stream and of the recipe's sources.
 
 Both files are the same on every run of one pipeline version; the fixture
-records the commit in `metadata.conformance.pipelineCommit`.
+records the commit in `metadata.conformance.pipelineCommit`. A copy of the two
+files is committed in `fixtures/xas2/`, for readers tested from this
+repository ([fixtures/README.md](../fixtures/README.md)).

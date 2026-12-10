@@ -11,7 +11,7 @@ stages 0 to 5. The Python side of those stages is on `dev`, in the
 commits named "Phase 0" to "Phase 5", which predate the word "stage".
 The engine readers, the resolution pyramid and the conformance fixtures
 are not written. Where this design and the code differ, the
-[README](../README.md), [Signals.md](Signals.md) and
+[README](../pipeline/README.md), [Signals.md](Signals.md) and
 [schemas/xas2.md](../schemas/xas2.md) describe what was built.
 
 Phase 2, a viewer for XAS files, is planned in [Phase2.md](Phase2.md).

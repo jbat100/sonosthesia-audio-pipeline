@@ -6,6 +6,14 @@ decisions in [section 14](#14-decisions). The viewer as built is
 described in [Viewer.md](Viewer.md); the state of each milestone and
 what was measured are in [section 13.1](#131-state-and-measurements).
 
+**Paths.** This document names paths as they were on 2026-12-09. On
+2026-12-10 the repository was reorganised for several toolchains: the
+pipeline, its tests and its `pyproject.toml` are in `pipeline/`, and
+this viewer is in `viewer/python/`. The same day a specification of the
+viewer was written from it ([viewer/spec/](../viewer/spec/README.md)),
+with plans for a web version and a Rust version, because this one is
+too slow to move on a real track (section 13.1).
+
 **Still to do, none of it code:**
 
 - The check of the clock **by ear** on a click track

@@ -1,0 +1,159 @@
+{
+ "about": "What the pipeline's decoder (librosa over libsndfile) returns for each file. frames is the decoded length; a click is the sample of the largest magnitude of the left channel within 2000 samples of where it was written.",
+ "decoder": {
+  "librosa": "1.0.1",
+  "soundfile": "0.14.0",
+  "libsndfile": "1.2.2"
+ },
+ "written": {
+  "clicks": [
+   1000,
+   20000,
+   -500
+  ],
+  "left": 0.9,
+  "right": -0.9,
+  "tone": {
+   "hz": 440.0,
+   "amplitude": 0.05,
+   "channel": "left"
+  }
+ },
+ "files": [
+  {
+   "file": "clicks-44100.wav",
+   "bytes": 176992,
+   "sha256": "c0f638a03ac1ff27fbe14cf71b83d6caeea36f41ca94c110c14208b6a3e50d48",
+   "sampleRate": 44100,
+   "channels": 2,
+   "frames": 44237,
+   "clicks": [
+    1000,
+    20000,
+    43737
+   ],
+   "clickTolerance": 0,
+   "lossy": false
+  },
+  {
+   "file": "clicks-44100.flac",
+   "bytes": 20567,
+   "sha256": "24af17e51a3dacd3de9eb6e8a06798101cb52b0666669213ea0eb6a6394da893",
+   "sampleRate": 44100,
+   "channels": 2,
+   "frames": 44237,
+   "clicks": [
+    1000,
+    20000,
+    43737
+   ],
+   "clickTolerance": 0,
+   "lossy": false
+  },
+  {
+   "file": "clicks-44100.ogg",
+   "bytes": 7532,
+   "sha256": "4fef66f04c836ea903614cf92e3785914cfb31861d031b127b88950b980e7943",
+   "sampleRate": 44100,
+   "channels": 2,
+   "frames": 44237,
+   "clicks": [
+    1000,
+    20001,
+    43738
+   ],
+   "clickTolerance": 1,
+   "lossy": true
+  },
+  {
+   "file": "clicks-44100.mp3",
+   "bytes": 8180,
+   "sha256": "0471b19a3c46abcfbde9d629a12727ffe67e716cbb7b90e90833201d3398030c",
+   "sampleRate": 44100,
+   "channels": 2,
+   "frames": 44237,
+   "clicks": [
+    1000,
+    20000,
+    43737
+   ],
+   "clickTolerance": 1,
+   "lossy": true
+  },
+  {
+   "file": "clicks-48000.wav",
+   "bytes": 192592,
+   "sha256": "c7638dcb367c03e51d0ccc80e2fd3a8cfd117a5dc8a68edac9802b20202d1c69",
+   "sampleRate": 48000,
+   "channels": 2,
+   "frames": 48137,
+   "clicks": [
+    1000,
+    20000,
+    47637
+   ],
+   "clickTolerance": 0,
+   "lossy": false
+  },
+  {
+   "file": "clicks-48000.flac",
+   "bytes": 21946,
+   "sha256": "513aef562100b20633d487f8fac4558adb5299f3d575a28975541078033289e0",
+   "sampleRate": 48000,
+   "channels": 2,
+   "frames": 48137,
+   "clicks": [
+    1000,
+    20000,
+    47637
+   ],
+   "clickTolerance": 0,
+   "lossy": false
+  },
+  {
+   "file": "clicks-48000.ogg",
+   "bytes": 7861,
+   "sha256": "8e95fe28d6883665d6fc83a27739887d0bf8e16dc85466f300251ee2df4c615a",
+   "sampleRate": 48000,
+   "channels": 2,
+   "frames": 48137,
+   "clicks": [
+    1000,
+    20000,
+    47638
+   ],
+   "clickTolerance": 1,
+   "lossy": true
+  },
+  {
+   "file": "clicks-48000.mp3",
+   "bytes": 7896,
+   "sha256": "6108b575d5bff89a9cbb0595d2253ac1c81715e9e258960b4021e71fb7dbf208",
+   "sampleRate": 48000,
+   "channels": 2,
+   "frames": 48137,
+   "clicks": [
+    1000,
+    20000,
+    47637
+   ],
+   "clickTolerance": 1,
+   "lossy": true
+  },
+  {
+   "file": "clicks-48000-mono.wav",
+   "bytes": 96318,
+   "sha256": "d9bc7817c6cad46689890ffc0e51851cc7e20d142f7363ceb4dbac3919773758",
+   "sampleRate": 48000,
+   "channels": 1,
+   "frames": 48137,
+   "clicks": [
+    1000,
+    20000,
+    47637
+   ],
+   "clickTolerance": 0,
+   "lossy": false
+  }
+ ]
+}

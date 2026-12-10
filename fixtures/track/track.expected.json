@@ -1,0 +1,87 @@
+{
+ "about": "drums.mp3 is a synthetic drum pattern; drums.xas is its analysis with the fast profile. For pairing, the checks (viewer/spec/data.md, section 4) and the alignment check (viewer/spec/audio.md, section 3).",
+ "audio": {
+  "file": "drums.mp3",
+  "bytes": 145294,
+  "sha256": "90b6cd0aab44c4a5ba825cdc1237570a4910e004d9d5262b1c5d656e6ff012a4",
+  "sampleRate": 44100,
+  "channels": 1,
+  "frames": 617400
+ },
+ "xas": {
+  "file": "drums.xas",
+  "bytes": 124176,
+  "sampleRate": 44100,
+  "durationTicks": 617400,
+  "sourceFile": "drums.mp3",
+  "sourceSha256": "90b6cd0aab44c4a5ba825cdc1237570a4910e004d9d5262b1c5d656e6ff012a4",
+  "streams": 3,
+  "signals": [
+   "mix.spectrum",
+   "mix.loudness",
+   "mix.peak",
+   "mix.band.sub",
+   "mix.band.bass",
+   "mix.band.lowmid",
+   "mix.band.mid",
+   "mix.band.highmid",
+   "mix.band.presence",
+   "mix.band.air",
+   "mix.brightness",
+   "mix.spread",
+   "mix.rolloff",
+   "mix.noisiness",
+   "mix.flux",
+   "mix.percussiveness",
+   "mix.width",
+   "mix.balance",
+   "mix.roughness",
+   "mix.onsets"
+  ]
+ },
+ "checks": [
+  {
+   "key": "hash",
+   "ok": true,
+   "message": "The audio is the file that was analysed."
+  },
+  {
+   "key": "rate",
+   "ok": true,
+   "message": "Sample rate 44100 Hz, as analysed."
+  },
+  {
+   "key": "length",
+   "ok": true,
+   "message": "617400 samples, as analysed."
+  }
+ ],
+ "alignment": {
+  "hop": 512,
+  "tolerance": 0.05,
+  "floor": -60.0,
+  "frames": 1206,
+  "framesAboveFloor": 1056,
+  "match": {
+   "0": 1.0,
+   "1": 0.997159,
+   "-1": 0.997159,
+   "2": 0.995265,
+   "64": 0.879735,
+   "512": 0.515152,
+   "-512": 0.515152,
+   "1105": 0.457386
+  },
+  "shifted": {
+   "about": "the decoded audio with `samples` zeros put before it, as a decoder that keeps the encoder's delay returns it",
+   "samples": 1105,
+   "searched": [
+    -4410,
+    4410
+   ],
+   "offset": 1105,
+   "match": 1.0,
+   "matchAtZero": 0.463068
+  }
+ }
+}

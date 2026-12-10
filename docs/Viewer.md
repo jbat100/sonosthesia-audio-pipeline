@@ -6,6 +6,12 @@ with a playhead over everything drawn. This document describes what was
 built. The plan it was built from, with the decisions and the
 measurements, is [Phase2.md](Phase2.md).
 
+This is the Qt viewer, in `viewer/python/`. What any viewer of XAS
+files does is specified, without reference to Python or Qt, in
+[viewer/spec/](../viewer/spec/README.md); a web version and a Rust
+version are planned from that specification
+([viewer/](../viewer/README.md)).
+
 ## Contents
 
 1. [Install and start](#1-install-and-start)
@@ -21,11 +27,11 @@ measurements, is [Phase2.md](Phase2.md).
 
 ## 1. Install and start
 
-The viewer is a second package of this repository, in `viewer/`. From a
-clone:
+The viewer is a second package of this repository, in `viewer/python/`.
+From the root of a clone:
 
 ```
-pip install -e . -e viewer
+pip install -e pipeline -e viewer/python
 ```
 
 ```
@@ -281,7 +287,7 @@ not kept.
 ## 10. Code and tests
 
 ```text
-viewer/sonosthesia_audio_viewer/
+viewer/python/sonosthesia_audio_viewer/
   __main__.py      command line
   pairing.py       finding the audio for an XAS file and the reverse
   document.py      a loaded track: signals, audio, checks
@@ -302,11 +308,11 @@ through `sonosthesia_audio_pipeline.reader`, and decodes audio only with
 `sonosthesia_audio_pipeline.audio.load_audio`.
 
 ```
-.venv/Scripts/python -m unittest discover -s viewer/tests
+.venv/Scripts/python -m unittest discover -s viewer/python/tests
 ```
 
 The tests make their XAS files with the pipeline from the synthetic
-tracks of `tests/synth.py`. They need no audio device (the test calls
+tracks of `pipeline/tests/synth.py`. They need no audio device (the test calls
 the audio callback itself), no screen (`QT_QPA_PLATFORM=offscreen` is
 set by the window tests) and no model.
 
@@ -314,7 +320,7 @@ set by the window tests) and no model.
 `layout.py`. A lane names its streams by pattern (`<stem>.band.*`), and
 the renderer follows from the descriptor unless the lane names one.
 
-**Releasing.** The version is in `viewer/pyproject.toml`. Pushing the
+**Releasing.** The version is in `viewer/python/pyproject.toml`. Pushing the
 tag `viewer-v<version>` runs `.github/workflows/publish-viewer.yml`,
 which publishes the package to PyPI. See the
-[README](../README.md#releasing).
+[README](../pipeline/README.md#releasing).
