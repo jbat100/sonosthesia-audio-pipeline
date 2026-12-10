@@ -3,17 +3,17 @@
 // its load; the main thread drops results of an old load.
 
 import { workerScope } from "./scope";
-import { readXas, verifyChunks, XasError, type StreamData } from "../xas/reader";
+import { readXas, verifyChunks, XasError, type XasFile } from "../xas/reader";
 
 export type LoadRequest = { type: "read"; load: number; bytes: ArrayBuffer } | { type: "verify"; load: number };
 
 export type LoadReply =
-  | { type: "read"; load: number; ms: number; descriptor: unknown; durationTicks: number; ticksPerSecond: number; streams: StreamData[] }
+  | { type: "read"; load: number; ms: number; file: XasFile }
   | { type: "verify"; load: number; ms: number; chunks: number }
   | { type: "error"; load: number; message: string };
 
 const scope = workerScope<LoadRequest>();
-let held: { load: number; bytes: Uint8Array; file: ReturnType<typeof readXas> } | null = null;
+let held: { load: number; bytes: Uint8Array; file: XasFile } | null = null;
 
 scope.onmessage = (e: MessageEvent<LoadRequest>) => {
   const m = e.data;
@@ -31,15 +31,7 @@ scope.onmessage = (e: MessageEvent<LoadRequest>) => {
           for (const a of s.attributes) transfer.push(a.buffer as ArrayBuffer);
         }
       }
-      const reply: LoadReply = {
-        type: "read",
-        load: m.load,
-        ms: performance.now() - t,
-        descriptor: file.descriptor,
-        durationTicks: file.header.durationTicks,
-        ticksPerSecond: file.header.ticksPerSecond,
-        streams: file.streams,
-      };
+      const reply: LoadReply = { type: "read", load: m.load, ms: performance.now() - t, file };
       scope.postMessage(reply, transfer);
     } else if (m.type === "verify" && held && held.load === m.load) {
       const t = performance.now();

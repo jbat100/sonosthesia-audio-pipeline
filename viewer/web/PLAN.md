@@ -7,9 +7,9 @@ of static files.
 
 | | |
 | --- | --- |
-| State | Planned on 2026-12-10. W0 done the same day: the project is set up and the measurements are in section 9. W1 done: the reader and the model, with no screen |
+| State | Planned on 2026-12-10. W0 done the same day: the project is set up and the measurements are in section 9. W1 done: the reader and the model, with no screen. W2 done: a file's pages drawn, without audio |
 | Written for | The agents and engineers who build it, starting from this document and the repository alone |
-| Next step | Milestone W2 |
+| Next step | Milestone W3 |
 
 ## 1. How to use this plan
 
@@ -771,6 +771,63 @@ at most 0.8 ms at the 95th percentile in every run.
   strips, the grid, axis text. W2 checks that the numbers hold with
   them.
 
+**Frames with the renderers of W2** (2026-12-10, the same machine,
+display, window and browser, the work of W2 not committed). The bench
+draws through the renderers of W2: steps, breaks, fills, the level rule
+of section 4.3. Same columns as above.
+
+| Scale | Length | Layout | Play | Follow | Zoom | Over 16 ms |
+| ---: | ---: | --- | --- | --- | --- | ---: |
+| 1 | 5 min | page | 0.6 / 0.7 / 1.0 | 0.6 / 0.7 / 0.8 | 0.6 / 0.9 / 1.2 | 1, 0, 0 |
+| 1 | 5 min | dense | 3.0 / 3.6 / 4.1 | 3.1 / 3.8 / 5.0 | 2.7 / 4.5 / 5.4 | 0 |
+| 1 | 45 min | page | 0.6 / 1.0 / 1.3 | 0.6 / 1.0 / 1.3 | 0.6 / 1.6 / 2.0 | 0 |
+| 1 | 45 min | dense | 2.7 / 3.2 / 3.7 | 2.8 / 3.5 / 4.5 | 4.0 / 7.3 / 10.4 | 0 |
+| 2 | 5 min | page | 3.1 / 5.0 / 9.1 | 3.3 / 3.8 / 7.0 | 3.5 / 4.3 / 6.4 | 1, 0, 0 |
+| 2 | 5 min | dense | 9.1 / 15.7 / 27.0 | 9.8 / 16.1 / 38.8 | 9.8 / 15.6 / 19.2 | 71, 78, 40 |
+| 2 | 45 min | page | 3.2 / 5.5 / 9.9 | 2.4 / 3.0 / 5.6 | 3.1 / 4.8 / 7.6 | 0 |
+| 2 | 45 min | dense | 8.9 / 14.2 / 26.8 | 9.1 / 11.9 / 15.3 | 8.3 / 18.7 / 53.8 | 55, 52, 46 |
+
+- Our own work on the main thread: at most 0.9 ms at the 95th
+  percentile in every run.
+- Every page layout holds, at both scales and lengths: the graphics
+  processor at most 5.5 ms at the 95th percentile, and at most one
+  frame over 16 ms in a mode (W0 had none; another run had up to 8 at
+  scale 2, page, on a warm machine).
+- The dense layout at scale 2 measured slower than in W0 in every run
+  of W2, and so did the code of W0 itself, run again in the same hour
+  from a worktree of its commit: 7.3 / 8.9 and 8.3 / 13.0 ms in play,
+  5 and 45 minutes, against 5.8 to 6.3 recorded at W0. The machine was
+  slower then (warm after runs one after another). Compared under the
+  same conditions, W2 costs about a tenth more than W0 in that case:
+  the reads of the edges for steps and breaks. It misses a 144 Hz
+  refresh at scale 2 either way and would not on a 60 Hz display; no
+  page as specified is that dense. W8 measures it again, cold.
+- A first version of W2 chose the level whose blocks are a quarter of a
+  column, for a tighter envelope (up to 17 reads a column). In the
+  dense case at scale 2 its 95th percentile was 12 to 13 ms against
+  8 to 11 with the rule of section 4.3, measured one after the other;
+  it was put back to the rule of
+  section 4.3: the coarsest level whose blocks are no longer than the
+  column, at most five reads.
+
+**Building a page** (W2, P5 is at most 100 ms from choosing a page to
+its first frame): the plans of its lanes, the levels of its curves, its
+images and the uploads, on the main thread, the first time a page is
+shown (later visits take under 1 ms: everything stays on the graphics
+processor for the track). Chromium / Firefox, ms, by
+`TIMES=1 npx playwright test viewer`:
+
+| Track | Overview | Signal | Onsets | Time | Harmony | Others |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Jonquilla | 2.4 / 3 | 45.7 / 39 | 6.4 / 4 | 13.7 / 12 | 18.0 / 15 | at most 8 |
+| Anubis | 1.3 / 2 | 36.9 / 27 | 5.0 / 4 | 8.8 / 8 | 10.8 / 10 | at most 6 |
+
+Signal is the heat map of 24 rows (19 ms to make its bytes, 11 to
+make its coarser copies and upload them) and the levels of its curves
+(15 ms). Label texts are drawn into the atlas in slices of 4 ms a
+frame, those on view first (risk 4): before that, Time took 53 ms and
+the Overview 64 ms the first time.
+
 **Loading** (W0), in Chromium, the bytes in hand (read from the disk
 by the test), each the first load of a new browser. The XAS file is
 read in the load worker, the audio decoded and hashed at once, the
@@ -831,7 +888,7 @@ with and without `outputLatency` (section 10).
 | --- | --- | --- |
 | W0 Measure | Done 2026-12-10 | Every question has an answer, below and in section 9. Committed as 18e601f |
 | W1 Reader and model | Done 2026-12-10 | C1 to C6, C11, C12 pass in `npm test`. See *W1* below |
-| W2 Drawing a file | Not started | |
+| W2 Drawing a file | Done 2026-12-10 | Every page of the conformance file, `drums`, Jonquilla and Anubis draws in Chromium and Firefox without an error. See *W2* below |
 | W3 The window | Not started | |
 | W4 Audio | Not started | |
 | W5 Waveform and spectrogram | Not started | |
@@ -922,6 +979,47 @@ each named after its conformance test.
 - *Not in W1:* the alignment check (W4) and the summary of a file
   without XAS needs the audio's name, duration and rate (W4).
 
+**W2, what was built.** `src/model/lanes.ts`: the plan of a lane, pure
+(a port of the Qt viewer's `ui/lanes.py`): kind, axis, rows, ticks,
+caption, the items it draws with their colours and the arrays they are
+made from, and what a click selects. `src/model/ruler.ts` (time and
+bar ticks, the grid's median spacing, with no allocation per frame) and
+`src/model/range.ts` (window.md, section 3). `src/gl/`: `gpu.ts` (the
+renderers, the colour maps and a cache of what is uploaded for a track,
+by the key of each item), `lane.ts` (a plan uploaded and drawn),
+`frame.ts` (the ruler, the lanes in their viewports, the grid, the
+playhead); the renderers of W0 now draw steps, wraps and breaks, fills,
+fitted curves, colour strips (cyclic and RGB), stems, flags, notes, cut
+labels with their ellipsis, and dashed reference lines. `src/ui/`:
+`layout.ts` (sizes, stacking of lanes) and `viewer.ts`, the least of a
+window: Open…, the page list, the ruler, lanes with captions and axes
+in the DOM, a Selection panel, zoom, pan, picking, the keys N, B and
+Ctrl+0. The load worker hands over the whole file. Tests:
+`test/unit/lanes.test.ts`, `view.test.ts`, and
+`test/browser/viewer.spec.ts` (every page of four files, whole and
+zoomed; the wheel and a click).
+
+**W2, what the next milestones should know:**
+
+- *The window is one class* (`ui/viewer.ts`). W3 splits it into the
+  parts of section 4.4, with the state in one place; the drawing
+  (`gl/frame.ts`, `gl/lane.ts`) and the plans need not change.
+- *The cache of the graphics processor* is keyed by item (`curve:<name>:<element>`,
+  `labels:<lane>|…`): pages share uploads, a new track calls
+  `gpu.clear()`, a change of scale uploads the labels again.
+- *Levels and images are made on the main thread* when a page is first
+  shown, not in the derive worker as section 4.2 has it. P5 is met
+  (section 9, at most 46 ms); W8 moves them if C14 asks for it. Label
+  texts are sliced (risk 4).
+- *The playhead is a value*: a click in the ruler sets it, the pointer
+  over it shows it in the warning colour; W4 makes it move and drag.
+- *The waveform and the spectrogram* lanes say `no audio` and draw
+  nothing; their items are in the plans for W5.
+- *For tests*: `window.__viewer` (`ViewerProbe`); with `SHOTS=<folder>`
+  the browser test saves every page, whole and zoomed, for comparing.
+- *Vertical scrolling* is the DOM's; the frame reads its offset. No
+  trailing was seen in the tests; not yet judged by eye while scrolling.
+
 **Spec changes** since this plan was written:
 
 - 2026-12-10: [export.md](../spec/export.md) added at the owner's
@@ -938,6 +1036,21 @@ each named after its conformance test.
 - None yet.
 
 **Differences from the Qt viewer** found when comparing, and how each
-was settled:
+was settled. W2 compared with the Qt viewer's code, not side by side:
+there is no Python on the machine W2 was built on (and the web viewer
+must not need it). The pictures of `SHOTS` are for the owner to compare
+with the Qt viewer's.
 
-- None yet.
+- *Time ticks of the ruler*: a round step from a fixed list (1, 2, 5,
+  10, 15, 30 seconds and minutes…) that puts labels at least 72 pixels
+  apart; pyqtgraph chooses its own spacing and adds minor ticks. The
+  text is the same. Kept: drawing.md asks for round steps only.
+- *Value axes*: steps of 1, 2 or 5 about every 30 pixels, never fewer
+  than two ticks; pyqtgraph's spacing differs. Kept.
+- *Labels* are cut at the pixel with an ellipsis; the Qt viewer cuts
+  between letters (section 4.3 decided it). Kept.
+- *A curve zoomed out*: a column draws the lowest and highest of the
+  blocks that cover its frames, which may reach up to a block past its
+  edges (section 4.3); the Qt viewer draws pyqtgraph's line. Kept.
+- *Labels of a page shown for the first time* may appear over a few
+  frames (risk 4). Kept.

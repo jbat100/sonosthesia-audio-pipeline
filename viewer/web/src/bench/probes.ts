@@ -178,7 +178,7 @@ export async function probeLoad(xasUrl: string, audioUrl: string): Promise<LoadT
   await hashP;
 
   // Pieces to the derive worker; groups on to the transform workers.
-  const tuningRaw = ((read.descriptor as { metadata?: { harmony?: { tuning?: unknown } } }).metadata?.harmony?.tuning);
+  const tuningRaw = ((read.file.descriptor as { metadata?: { harmony?: { tuning?: unknown } } }).metadata?.harmony?.tuning);
   const tuning = typeof tuningRaw === "number" && Number.isFinite(tuningRaw) ? tuningRaw : 0;
   const n = buf.length;
   const run = startTransform(load, buf.sampleRate, n, tuning);
@@ -217,9 +217,9 @@ export async function probeLoad(xasUrl: string, audioUrl: string): Promise<LoadT
   const spec = await run.result;
   const spectrogramMs = performance.now() - start;
 
-  held.push(read.streams, buf, spec.values);
+  held.push(read.file.streams, buf, spec.values);
   let streamBytes = 0;
-  for (const st of read.streams) {
+  for (const st of read.file.streams) {
     if (st.kind === "continuous") for (const c of st.components) streamBytes += c.values.byteLength;
     else streamBytes += st.count * 16 + st.attributes.length * st.count * 4;
   }
@@ -240,7 +240,7 @@ export async function probeLoad(xasUrl: string, audioUrl: string): Promise<LoadT
     groupMs: spec.groupMs,
     audio: { rate: buf.sampleRate, channels: buf.numberOfChannels, length: buf.length, seconds: Math.round((buf.length / buf.sampleRate) * 10) / 10 },
     sniffed: s,
-    streams: read.streams.length,
+    streams: read.file.streams.length,
     heldBytes,
   };
 }

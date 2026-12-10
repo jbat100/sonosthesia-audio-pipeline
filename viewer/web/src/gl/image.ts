@@ -1,29 +1,35 @@
-// Images with a column per frame (heat maps, the spectrogram, colour strips):
-// R8 textures in tiles of at most 4096 columns, with coarser copies made by us
-// by the larger-of-pair rule of derived-data.md, section 2.1, while they keep
-// at least 2048 columns. NEAREST in time; where a pixel covers several rows,
-// the fragment shader takes the largest of them. Coloured through a 256 by 1
-// colour map.
+// Images with a column per frame (heat maps, the spectrogram, colour strips),
+// in tiles of at most 4096 columns, with coarser copies made by us while they
+// keep at least 2048 columns (derived-data.md, section 2.1): by the larger of
+// each pair for heat maps and the spectrogram, by the first of the pair for
+// colour strips. NEAREST in time. Where a pixel covers several rows, the
+// fragment shader takes the largest of them.
+//
+// Two formats: R8 values through a 256 by 1 colour map, and RGBA8 colours
+// drawn as they are (the red, green, blue strip of a trajectory).
 
 import { GLSL_HEADER, program, type Program } from "./context";
 import type { View } from "./view";
 
 const VS = `${GLSL_HEADER}
 uniform vec2 uX;   // left and right of the tile on view, in pixels
+uniform vec2 uY;   // bottom and top of the image, in pixels from the bottom
 uniform vec2 uPx;
 void main() {
   float cx = float(gl_VertexID & 1);
   float cy = float(gl_VertexID >> 1);
   float x = mix(uX.x, uX.y, cx);
-  gl_Position = vec4(x / uPx.x * 2.0 - 1.0, cy * 2.0 - 1.0, 0.0, 1.0);
+  float y = mix(uY.x, uY.y, cy);
+  gl_Position = vec4(x / uPx.x * 2.0 - 1.0, y / uPx.y * 2.0 - 1.0, 0.0, 1.0);
 }
 `;
 
 const FS = `${GLSL_HEADER}
 uniform sampler2D uTile;
 uniform sampler2D uMap;
+uniform int uRgba;
 uniform vec2 uOrigin;   // viewport origin in window pixels
-uniform vec2 uPx;
+uniform vec2 uY;
 uniform int uColBase;   // original column at the left edge, less the first column of the tile
 uniform float uColFrac; // and its fraction
 uniform float uCpp;     // original columns per pixel
@@ -35,12 +41,17 @@ void main() {
   vec2 p = gl_FragCoord.xy - uOrigin;
   float rel = uColFrac + p.x * uCpp + 0.5;
   int col = uColBase + int(floor(rel));
-  // Column of the copy: copy column a covers original columns a*step .. a*step+step-1
   int c = col >= 0 ? col / uStep : -1;
   if (c < 0 || c >= uTileCols) discard;
-  float rowsPerPx = float(uRows) / uPx.y;
-  int r0 = int(floor(p.y * rowsPerPx));
-  int r1 = max(r0, int(ceil((p.y + 1.0) * rowsPerPx)) - 1);
+  float h = max(uY.y - uY.x, 1.0);
+  float y = p.y - uY.x;
+  float rowsPerPx = float(uRows) / h;
+  int r0 = int(floor(y * rowsPerPx));
+  if (uRgba == 1) {
+    outColour = texelFetch(uTile, ivec2(c, clamp(r0, 0, uRows - 1)), 0);
+    return;
+  }
+  int r1 = max(r0, int(ceil((y + 1.0) * rowsPerPx)) - 1);
   float v = 0.0;
   for (int r = r0; r <= r1 && r < r0 + 16; r++) {
     v = max(v, texelFetch(uTile, ivec2(c, clamp(r, 0, uRows - 1)), 0).r);
@@ -66,24 +77,42 @@ export interface ImageLayer {
   columns: number;
   firstTick: number;
   periodTicks: number;
+  rgba: boolean;
   copies: Copy[];
   bytes: number;
 }
 
-/** Halves the columns of an image (rows x columns, row-major) by the larger of each pair. */
-export function halveColumns(src: Uint8Array, rows: number, columns: number): Uint8Array {
+export type Keep = "max" | "first";
+
+/** Halves the columns of an image (rows x columns, row-major, `cell` bytes a cell). */
+export function halveColumns(src: Uint8Array, rows: number, columns: number, keep: Keep = "max", cell = 1): Uint8Array {
   const out = Math.ceil(columns / 2);
-  const dst = new Uint8Array(rows * out);
+  const dst = new Uint8Array(rows * out * cell);
   for (let r = 0; r < rows; r++) {
-    const s = r * columns;
-    const d = r * out;
+    const s = r * columns * cell;
+    const d = r * out * cell;
     for (let c = 0; c < out; c++) {
-      const a = src[s + 2 * c];
-      const b = 2 * c + 1 < columns ? src[s + 2 * c + 1] : a;
-      dst[d + c] = a > b ? a : b;
+      for (let k = 0; k < cell; k++) {
+        const a = src[s + 2 * c * cell + k];
+        if (keep === "first") {
+          dst[d + c * cell + k] = a;
+          continue;
+        }
+        const b = 2 * c + 1 < columns ? src[s + (2 * c + 1) * cell + k] : a;
+        dst[d + c * cell + k] = a > b ? a : b;
+      }
     }
   }
   return dst;
+}
+
+export function colourMapTexture(gl: WebGL2RenderingContext, map: Uint8Array): WebGLTexture {
+  const t = gl.createTexture()!;
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, map);
+  return t;
 }
 
 export class ImageRenderer {
@@ -91,25 +120,23 @@ export class ImageRenderer {
   private readonly vao: WebGLVertexArrayObject;
   private readonly gl: WebGL2RenderingContext;
   private readonly tileCols: number;
+  /** The default colour map. */
   readonly map: WebGLTexture;
 
   constructor(gl: WebGL2RenderingContext, maxTextureSize: number, colourMap: Uint8Array) {
     this.gl = gl;
     this.tileCols = Math.min(4096, maxTextureSize);
     this.p = program(gl, VS, FS, [
-      "uX", "uPx", "uTile", "uMap", "uOrigin", "uColBase", "uColFrac", "uCpp", "uStep", "uTileCols", "uRows",
+      "uX", "uY", "uPx", "uTile", "uMap", "uRgba", "uOrigin", "uColBase", "uColFrac", "uCpp", "uStep", "uTileCols", "uRows",
     ]);
     this.vao = gl.createVertexArray()!;
-    this.map = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, this.map);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, colourMap);
+    this.map = colourMapTexture(gl, colourMap);
   }
 
-  /** Uploads an image of rows x columns, row 0 (the bottom) first. */
-  upload(values: Uint8Array, rows: number, columns: number, firstTick: number, periodTicks: number): ImageLayer {
+  /** Uploads an image of rows x columns, row 0 (the bottom) first; RGBA8 when `rgba`. */
+  upload(values: Uint8Array, rows: number, columns: number, firstTick: number, periodTicks: number, keep: Keep = "max", rgba = false): ImageLayer {
     const gl = this.gl;
+    const cell = rgba ? 4 : 1;
     const copies: Copy[] = [];
     let src = values;
     let cols = columns;
@@ -120,29 +147,43 @@ export class ImageRenderer {
       const tiles: Tile[] = [];
       for (let first = 0; first < cols; first += this.tileCols) {
         const n = Math.min(this.tileCols, cols - first);
-        const data = new Uint8Array(n * rows);
-        for (let r = 0; r < rows; r++) data.set(src.subarray(r * cols + first, r * cols + first + n), r * n);
+        const data = new Uint8Array(n * rows * cell);
+        for (let r = 0; r < rows; r++) {
+          data.set(src.subarray((r * cols + first) * cell, (r * cols + first + n) * cell), r * n * cell);
+        }
         const t = gl.createTexture()!;
         gl.bindTexture(gl.TEXTURE_2D, t);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, n, rows, 0, gl.RED, gl.UNSIGNED_BYTE, data);
-        bytes += n * rows;
+        if (rgba) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, n, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, n, rows, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+        bytes += data.length;
         tiles.push({ texture: t, firstColumn: first, columns: n });
       }
       copies.push({ step, columns: cols, tiles });
       if (Math.ceil(cols / 2) < 2048) break;
-      src = halveColumns(src, rows, cols);
+      src = halveColumns(src, rows, cols, keep, cell);
       cols = Math.ceil(cols / 2);
       step *= 2;
     }
-    return { rows, columns, firstTick, periodTicks, copies, bytes };
+    return { rows, columns, firstTick, periodTicks, rgba, copies, bytes };
   }
 
-  /** Draws into the current viewport, whose origin in window pixels is (ox, oy). */
-  draw(layer: ImageLayer, view: View, ox: number, oy: number, wPx: number, hPx: number): void {
+  delete(layer: ImageLayer): void {
+    for (const c of layer.copies) for (const t of c.tiles) this.gl.deleteTexture(t.texture);
+  }
+
+  /**
+   * Draws into the current viewport, whose origin in window pixels is
+   * (ox, oy), between `yBottom` and `yTop` pixels from its bottom (the whole
+   * height when omitted), through `map` (the default when omitted).
+   */
+  draw(
+    layer: ImageLayer, view: View, ox: number, oy: number, wPx: number, hPx: number,
+    yBottom = 0, yTop = hPx, map: WebGLTexture = this.map,
+  ): void {
     const gl = this.gl;
     const u = this.p.u;
     const cpp = view.ticksPerPixel / layer.periodTicks;
@@ -157,10 +198,12 @@ export class ImageRenderer {
     gl.useProgram(this.p.program);
     gl.bindVertexArray(this.vao);
     gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, this.map);
+    gl.bindTexture(gl.TEXTURE_2D, map);
     gl.uniform1i(u.uMap, 1);
     gl.uniform1i(u.uTile, 0);
+    gl.uniform1i(u.uRgba, layer.rgba ? 1 : 0);
     gl.uniform2f(u.uPx, wPx, hPx);
+    gl.uniform2f(u.uY, yBottom, yTop);
     gl.uniform2f(u.uOrigin, ox, oy);
     gl.uniform1f(u.uCpp, cpp);
     gl.uniform1i(u.uStep, copy.step);

@@ -10,7 +10,7 @@
   color-scheme: dark;
 }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--plane); color: var(--ink); font: 12px system-ui, sans-serif; }
-canvas.gl { position: fixed; inset: 0; z-index: 0; display: block; }
+canvas.gl { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 0; display: block; }
 .transport { position: fixed; top: 0; left: 0; right: 0; height: 40px; line-height: 40px; padding: 0 12px; z-index: 1; background: var(--surface); }
 .transport .position { font-variant-numeric: tabular-nums; }
 .lanes { position: fixed; overflow-y: auto; overflow-x: hidden; z-index: 1; }
@@ -20,3 +20,33 @@ canvas.gl { position: fixed; inset: 0; z-index: 0; display: block; }
 .home, .clock { padding: 24px; font-size: 14px; }
 .home a { color: #338ced; }
 #flash { width: 160px; height: 160px; margin-top: 12px; background: var(--surface); }
+
+/* The viewer (src/ui/). The canvas lies under it; the parts over a plot
+   are transparent, the others opaque. Sizes are those of src/ui/layout.ts. */
+.viewer { position: fixed; inset: 0; z-index: 1; display: grid; grid-template-columns: 120px minmax(0, 1fr) 280px; grid-template-rows: 32px minmax(0, 1fr); }
+.viewer .toolbar { grid-column: 1 / 4; display: flex; align-items: center; gap: 12px; padding: 0 8px; background: var(--surface); }
+.viewer .open { cursor: pointer; padding: 3px 10px; border: 1px solid var(--axis); border-radius: 3px; }
+.viewer .open:hover { border-color: var(--secondary); }
+.viewer .file-name { color: var(--ink); }
+.viewer .status { color: var(--secondary); }
+.viewer .pages { background: var(--surface); overflow-y: auto; display: flex; flex-direction: column; padding: 4px 0; }
+.viewer .page-button { all: unset; padding: 3px 10px; cursor: pointer; color: var(--secondary); }
+.viewer .page-button:hover { color: var(--ink); }
+.viewer .page-button.current { color: var(--ink); background: var(--axis); }
+.viewer .page { display: grid; grid-template-rows: 46px minmax(0, 1fr); min-width: 0; }
+.viewer .ruler { position: relative; }
+.viewer .lanes { position: relative; overflow-y: auto; overflow-x: hidden; }
+.viewer .lanes-content { position: relative; }
+.viewer .caption { position: absolute; left: 104px; right: 0; height: 17px; line-height: 17px; white-space: nowrap; overflow: hidden; color: var(--ink); }
+.viewer .caption .title { margin-right: 10px; }
+.viewer .caption .entry, .viewer .caption .note { margin-right: 10px; color: var(--ink); }
+.viewer .caption .badges { color: var(--secondary); }
+.viewer .caption .square { display: inline-block; width: 8px; height: 8px; margin-right: 4px; vertical-align: 0; }
+.viewer .axis-tick { position: absolute; left: 0; width: 96px; padding-right: 8px; text-align: right; transform: translateY(-50%); font-size: 10px; line-height: 12px; color: var(--secondary); white-space: nowrap; overflow: hidden; pointer-events: none; }
+.viewer .axis-tick::after { content: ""; position: absolute; right: 0; top: 50%; width: 5px; height: 1px; background: var(--axis); }
+.viewer .waiting { position: absolute; left: 108px; padding-top: 2px; font-style: italic; color: var(--secondary); pointer-events: none; }
+.viewer .side { background: var(--surface); overflow: auto; padding: 0 8px; }
+.viewer .side h3 { font-size: 12px; font-weight: 600; margin: 10px 0 6px; }
+.viewer .rows { border-collapse: collapse; width: 100%; }
+.viewer .rows th { text-align: left; font-weight: normal; color: var(--secondary); padding: 1px 8px 1px 0; vertical-align: top; white-space: nowrap; }
+.viewer .rows td { padding: 1px 0; word-break: break-word; font-variant-numeric: tabular-nums; }

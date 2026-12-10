@@ -50,9 +50,12 @@ export function buildLevels(
 
   // Level 0
   if (base === 1) {
+    // A value that is not a number is an empty frame: a break of the line.
     for (let i = 0; i < n; i++) {
-      data[2 * i] = lo[i];
-      data[2 * i + 1] = hi[i];
+      const l = lo[i];
+      const h = hi[i];
+      data[2 * i] = l === l ? l : EMPTY_LO;
+      data[2 * i + 1] = h === h ? h : EMPTY_HI;
     }
   } else {
     for (let b = 0; b < counts[0]; b++) {

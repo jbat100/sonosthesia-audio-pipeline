@@ -16,10 +16,10 @@
 // spectrogram all on view.
 
 import { createContext, glInfo, type GLInfo } from "../gl/context";
-import { CurveRenderer, type CurveLayer } from "../gl/curves";
+import { CurveRenderer, curveStyle, type CurveLayer } from "../gl/curves";
 import { ImageRenderer, type ImageLayer } from "../gl/image";
 import { Atlas, LabelRenderer, type LabelLayer } from "../gl/labels";
-import { RectRenderer, lowerBound, type RectLayer, type RectStyle } from "../gl/rects";
+import { RectMode, RectRenderer, lowerBound, rectStyle, type RectLayer, type RectStyle } from "../gl/rects";
 import { SolidRenderer } from "../gl/solid";
 import { INK, PLANE, SERIES_FLOATS, SURFACE, AXIS, WARNING, hex, sequentialMap } from "../gl/theme";
 import { View } from "../gl/view";
@@ -96,6 +96,14 @@ const SURFACE_C = hex(SURFACE);
 const PLANE_C = hex(PLANE);
 const SERIES_C = [0, 1, 2].map((i) => SERIES_FLOATS.subarray(i * 4, i * 4 + 4));
 const TEXT_PALETTE = new Float32Array([...hex("#383838"), ...hex("#2c2c2c"), ...hex("#383838"), ...hex("#2c2c2c"), ...hex("#383838"), ...hex("#2c2c2c"), ...hex("#383838"), ...hex("#2c2c2c")]);
+const CURVE = curveStyle();
+function curve(colour: ArrayLike<number>, lo: number, hi: number, width: number) {
+  CURVE.axisLo = lo;
+  CURVE.axisHi = hi;
+  CURVE.colour = [colour[0], colour[1], colour[2], colour[3]];
+  CURVE.widthPx = width;
+  return CURVE;
+}
 
 export async function runBench(params: URLSearchParams): Promise<void> {
   try {
@@ -267,7 +275,7 @@ async function bench(params: URLSearchParams): Promise<void> {
     // navigator: the whole track, the frame of the view, the playhead
     const navH = NAVIGATOR - 6;
     if (setPlot(plotX, TRANSPORT + 3, plotW, navH, 0, cssH)) {
-      curves.draw(curveLayers[0], nav, W, navH * dpr, -1.2, 1.2, SERIES_C[0], dpr);
+      curves.draw(curveLayers[0], nav, W, navH * dpr, curve(SERIES_C[0], -1.2, 1.2, dpr));
       solid.begin(W, navH * dpr);
       const a = nav.px(view.t0);
       const b = nav.px(view.t1);
@@ -275,6 +283,7 @@ async function bench(params: URLSearchParams): Promise<void> {
       solid.rect(a, navH * dpr - dpr, Math.max(a + dpr, b), navH * dpr, INK_C);
       const ph = Math.round(nav.px(playhead));
       solid.rect(ph, 0, ph + dpr, navH * dpr, INK_C);
+      solid.flush();
     }
     // ruler: a tick a second, or coarser, without text in W0
     if (setPlot(plotX, TRANSPORT + NAVIGATOR, plotW, RULER, 0, cssH)) {
@@ -292,6 +301,7 @@ async function bench(params: URLSearchParams): Promise<void> {
         const x = Math.round(view.px(k * step * RATE));
         solid.rect(x, RULER * dpr * 0.5, x + dpr, RULER * dpr, AXIS_C);
       }
+      solid.flush();
     }
     // lanes
     const scroll = lanesBox.scrollTop;
@@ -305,7 +315,7 @@ async function bench(params: URLSearchParams): Promise<void> {
       const H = l.height * dpr;
       switch (l.kind) {
         case "curves":
-          for (let k = 0; k < l.curves!.length; k++) curves.draw(l.curves![k], view, W, H, -1.27, 1.27, SERIES_C[k], dpr);
+          for (let k = 0; k < l.curves!.length; k++) curves.draw(l.curves![k], view, W, H, curve(SERIES_C[k], -1.27, 1.27, dpr));
           break;
         case "spectrogram":
           images.draw(spec, view, Math.round(plotX * dpr), canvas.height - Math.round(top * dpr) - Math.round(H), W, H);
@@ -331,6 +341,7 @@ async function bench(params: URLSearchParams): Promise<void> {
       solid.begin(W, H);
       const ph = Math.round(view.px(playhead));
       solid.rect(ph, 0, ph + dpr, H, RED);
+      solid.flush();
     }
     lanesOnView = onView;
     // transport text, 30 times a second, written only when it changes
@@ -346,7 +357,7 @@ async function bench(params: URLSearchParams): Promise<void> {
   };
 
   // Styles kept, not made per frame
-  const bs: RectStyle = { rowTop: 0, rowStep: 0, rowH: 0, insetX: 0.5, insetY: 2, minW: 1, stem: false, alpha: 1 };
+  const bs: RectStyle = rectStyle();
   const bandStyle = (rowH: number, scale: number): RectStyle => {
     bs.rowStep = rowH;
     bs.rowH = rowH;
@@ -355,7 +366,7 @@ async function bench(params: URLSearchParams): Promise<void> {
     bs.minW = scale;
     return bs;
   };
-  const ns: RectStyle = { rowTop: 0, rowStep: 0, rowH: 0, insetX: 0, insetY: 0, minW: 1, stem: false, alpha: 1 };
+  const ns: RectStyle = rectStyle();
   const noteStyle = (rowTop: number, rowStep: number, rowH: number): RectStyle => {
     ns.rowTop = rowTop;
     ns.rowStep = rowStep;
@@ -363,7 +374,7 @@ async function bench(params: URLSearchParams): Promise<void> {
     ns.minW = dpr;
     return ns;
   };
-  const ss: RectStyle = { rowTop: 0, rowStep: 0, rowH: 0, insetX: 0, insetY: 0, minW: 1, stem: true, alpha: 1 };
+  const ss: RectStyle = rectStyle(RectMode.Stem);
   const stemStyle = (rowH: number): RectStyle => {
     ss.rowStep = rowH;
     ss.rowH = rowH;
