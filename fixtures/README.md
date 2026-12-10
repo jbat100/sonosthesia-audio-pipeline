@@ -38,6 +38,9 @@ tests and says which file each uses and to what tolerance.
 - The Unity reader in `shader-ai-playground` keeps its own copy of
   `xas2/`. After a change to the format or the reader operations,
   regenerate there too.
+- A group `export` is planned and not made: a selection and the subset
+  of the conformance file it gives, for C15. It waits for the
+  pipeline to have the reference ([docs/Phase3.md](../docs/Phase3.md)).
 - Nothing here needs a model, a network or an audio device. The whole
   folder is about 1.7 MB.
 - The audio files are kept in Git LFS, as every audio file of the

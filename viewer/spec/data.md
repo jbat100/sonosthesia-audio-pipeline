@@ -306,6 +306,7 @@ for the conformance file are in `fixtures/viewer/summary.json`.
 | `Licence mode` | `licenceMode` |
 | `Stems` | `<stems.mode>[, <stems.model>]: <names joined with commas>`, when the descriptor has `stems` |
 | `Audio analysed` | `<source.file>[ from <start> s][ for <duration> s]`, when it has `source.file`; the part in brackets when a start or a duration is set |
+| `Subset` | `<subset.kept.signals> of <subset.of.signals> signals of <subset.of.file>`, when the descriptor has `subset` ([export.md](export.md), section 3.2) |
 
 Then one row per entry of `metadata`. The entries `metre`, `structure`,
 `harmony`, `mood`, `semantic`, `lyrics` and `alignment` come first, in

@@ -34,7 +34,8 @@ neither may need Python.
 | `release/2.2` | Version 2.2, XAS version 1, published on PyPI. Fixes only |
 | `main` | Last merged at 2.1.1 |
 
-Not written yet: the resolution pyramid. The viewer of
+Not written yet: the resolution pyramid, and the export of a subset
+of a file ([docs/Phase3.md](docs/Phase3.md), planned on 2026-12-10). The viewer of
 [docs/Phase2.md](docs/Phase2.md) is built (version 0.1.0, not on PyPI);
 what it still needs is checking by ear, listed at the top of that
 document. It is too slow to move on a real track, which is why the web
@@ -148,7 +149,10 @@ its own `pyproject.toml` and its own version.
   it needs from the pipeline and does not find is recorded in
   `docs/Phase2.md` and worked around inside the viewer.
 - It only reads. It writes no `.xas`, corrections or recipe file and
-  runs no analyser.
+  runs no analyser. Phase 3 will make one exception, the subset of
+  `docs/Phase3.md`, written through the pipeline's own function and
+  never over the file on view; until that is built the rule stands as
+  written.
 - It reads XAS files through `reader.py` and decodes audio with
   `audio.load_audio`, never with a decoder of its own: sample `n` of
   what is played has to be tick `n` of the file.
@@ -231,6 +235,7 @@ project `sonosthesia-audio-viewer` has its trusted publisher entry.
 | [docs/Phase1.md](docs/Phase1.md) | The design of the analysis and of XAS version 2. Parts of it are not built |
 | [docs/Viewer.md](docs/Viewer.md), [viewer/python/README.md](viewer/python/README.md) | The Qt viewer as built, for users |
 | [docs/Phase2.md](docs/Phase2.md) | The plan of the Qt viewer, with its decisions and what was measured. Its paths are those before the reorganisation |
+| [docs/Phase3.md](docs/Phase3.md) | The plan for subsets of a file on the Python side: the reference, the command, the fixtures, the panel of the Qt viewer. Not built |
 | [viewer/spec/](viewer/spec/README.md) | What a viewer does, in any language; its decisions and open points |
 | [viewer/web/PLAN.md](viewer/web/PLAN.md), [viewer/rust/PLAN.md](viewer/rust/PLAN.md) | How each planned viewer is to be built, its state and its measurements |
 | [fixtures/README.md](fixtures/README.md) | The shared test data and when to regenerate it |
@@ -242,9 +247,9 @@ project `sonosthesia-audio-viewer` has its trusted publisher entry.
   its behaviour changes, `viewer/spec/` changes with it or says why it
   does not.
 - **Phase** names a document: Phase 1 is the analysis and XAS version 2,
-  Phase 2 is the viewer. **Stage** 0 to 5 names a step of the Phase 1
-  roadmap. The commits titled "Phase 0" to "Phase 5" are those stages,
-  named before the word changed.
+  Phase 2 is the viewer, Phase 3 is subsets of a file. **Stage** 0 to 5
+  names a step of the Phase 1 roadmap. The commits titled "Phase 0" to
+  "Phase 5" are those stages, named before the word changed.
 - Decisions taken with the owner are recorded, dated, in the
   "Decisions" section of the document they belong to. Add to that table;
   do not reopen what is in it without asking.

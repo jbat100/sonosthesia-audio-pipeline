@@ -689,3 +689,4 @@ Considered and left out of this phase.
 | Editing corrections in the window | A different tool: it writes files. The viewer would be its base |
 | Long recordings | Audio held as 16-bit, or read from disk in blocks |
 | XAS version 1 files | Only if the `release/2.2` line needs it |
+| Exporting some of the signals of a file as a lighter file | Asked for by the owner on 2026-12-10 and planned as Phase 3: [Phase3.md](Phase3.md), section 4 for this viewer |

@@ -37,6 +37,7 @@ and what differs between a desktop program and a page in a browser.
 | Summary | Four tabs under the lanes of the overview | [data.md](data.md), section 10 |
 | Tree | Under "All", every stream with a tick box | [pages.md](pages.md), section 6 |
 | Status bar | Messages, and when the file was last reloaded | [data.md](data.md), sections 2 and 5 |
+| Export panel | Over the window when asked for: the choice of what a subset keeps | [export.md](export.md), section 4 |
 
 The page list is about 120 pixels wide and the side panel about 280.
 The boundaries between the page list, the page and the side panel can
@@ -144,6 +145,8 @@ every frame, and must stay within the budget of
 | Ctrl+=, Ctrl+- | Halve or double the width of the range, about the playhead when it is on view, else about the middle |
 | F5 | Load the files again ([data.md](data.md), section 5) |
 | Ctrl+O | Open |
+| Ctrl+E | Export subset: the panel of [export.md](export.md), section 4.1 |
+| Ctrl+Shift+E | Export again ([export.md](export.md), section 4.3) |
 | F1 | The list of mouse actions and keys, with the version of the viewer |
 
 On macOS the Command key stands for Ctrl.
@@ -161,7 +164,9 @@ A seek is kept between 0 and the duration.
 Reload, Quit), *View* (Normalised, Bar and beat lines, Whole track,
 Zoom in, Zoom out, Follow: next mode), *Playback* (Play or pause, Back
 to the start, Stop, Previous record, Next record, Output device,
-Latency offset), *Help* (Keys and mouse).
+Latency offset), *Help* (Keys and mouse). *File* also has *Export
+subset…* and *Export again* ([export.md](export.md), section 4),
+between *Reload* and *Quit*.
 
 ## 8. Settings
 
@@ -193,8 +198,9 @@ between runs.
 | Reload on change | The file is watched | The file is read again once a second through its handle, where the browser gives handles that can be read again. Where it does not, there is no watching: *Reload* asks for the file again, and the status bar says `this browser cannot watch the file` |
 | Output device | Any device of the system, from the menu or the command line | The default, and the others where the browser lets the page choose |
 | Sample rate of the output | [audio.md](audio.md), section 6 | The audio context is opened at the rate of the file and the browser converts |
-| Keys | As section 7 | As section 7. The page takes Ctrl+O, F5, F1 and the zoom keys from the browser where the browser allows; each of those actions is also on a button or in a menu of the page |
+| Keys | As section 7 | As section 7. The page takes Ctrl+O, Ctrl+E, F5, F1 and the zoom keys from the browser where the browser allows; each of those actions is also on a button or in a menu of the page |
 | Settings | The platform's own store | The browser's local storage |
+| Saving a subset or a selection | A save dialog | [export.md](export.md), section 5 |
 | Quit | Ctrl+Q | The tab is closed |
 
 Everything else in this specification holds for both.

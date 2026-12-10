@@ -9,7 +9,9 @@ Version 1, written on 2026-12-10 from the Qt viewer as built
 (`viewer/python/`, version 0.1.0). It describes that viewer, and adds
 what an implementation needs once it no longer has the pipeline's Python
 code beside it: its own reader, its own audio decoder, its own
-spectrogram, and a performance budget.
+spectrogram, and a performance budget. It also adds one thing no viewer
+has yet: exporting some of the signals of a file as a lighter file
+([export.md](export.md)).
 
 ## Documents
 
@@ -21,6 +23,7 @@ spectrogram, and a performance budget.
 | [drawing.md](drawing.md) | Renderers, lane kinds, colours, ruler, grid, playhead, picking |
 | [pages.md](pages.md), [pages.json](pages.json) | The page table as data, and how it is resolved against a file |
 | [window.md](window.md) | The parts of the window, input, follow modes, settings, the two hosts |
+| [export.md](export.md) | Choosing some of the signals of a file and writing them as a lighter XAS file |
 | [performance.md](performance.md) | Budgets, and how they are measured |
 | [conformance.md](conformance.md) | The tests every implementation passes, against the shared fixtures |
 
@@ -66,7 +69,12 @@ differences are collected in [window.md](window.md), section 9.
 
 ## What a viewer never does
 
-- It writes no `.xas`, corrections or recipe file, and runs no analysis.
+- It runs no analysis, and writes no corrections or recipe file.
+- It never changes the file on view. The one XAS file it writes is the
+  subset of [export.md](export.md), which is a second file made of
+  values copied from the first.
+- It computes nothing that it then stores: a subset holds stored values
+  of the source and no other.
 - It plays the mix only. Stem streams are drawn; stem audio is neither
   loaded nor played.
 - It reads XAS version 2 only.
@@ -88,6 +96,7 @@ another language is tested against the files, not against Python.
 | Spectrogram | `librosa.cqt` | The transform of [derived-data.md](derived-data.md), section 3, which `librosa.cqt` follows to within the tolerance stated there |
 | Curves on long tracks | Every frame drawn, with pyqtgraph's downsampling | Levels of minimum and maximum, as the waveform has ([derived-data.md](derived-data.md), section 2) |
 | Frame time | 3 to 12 ms for the playhead, 20 to 180 ms in centred follow | The budget of [performance.md](performance.md) |
+| Exporting a subset | Not there | [export.md](export.md). The pipeline's Python code is to be its reference ([docs/Phase3.md](../../docs/Phase3.md)) |
 | The Now panel on a file whose `harmony.key` is continuous or whose `*.active` is an event stream | Raised an error (fixed in the Qt viewer on 2026-12-10) | Rows are taken by kind as well as by name ([data.md](data.md), section 7) |
 
 ## Decisions
@@ -99,6 +108,7 @@ Taken with the owner on 2026-12-10:
 | 1 | Python for the viewer | Not required. An XAS file is a portable format, and a viewer reads it without the pipeline |
 | 2 | What follows the Qt viewer | A web version and a Rust version, each in a folder of its own with a plan of its own, both written from a specification that names no platform |
 | 3 | Repository | Reorganised for several toolchains |
+| 10 | Exporting | A viewer lets the user choose some of the information of a file and export a lighter file. This ends "a viewer only reads" for that one output |
 
 Taken in writing this specification, without the owner. Any of them can
 be changed without touching the rest:
@@ -112,6 +122,11 @@ be changed without touching the rest:
 | 7 | Frame budget | 8 ms at the 95th percentile on every page and in every follow mode ([performance.md](performance.md)) |
 | 8 | Fixtures | Committed under `fixtures/`, 1.7 MB, with the script that makes them |
 | 9 | Messages | The wording of the Qt viewer is kept, so that the documents and the three viewers say the same thing |
+| 11 | What can be chosen for export | Signals, whole. The values kept are copied, never computed again, so a subset loses nothing of what it keeps ([export.md](export.md), section 1) |
+| 12 | The choice as a file | A selection is a small JSON file of patterns, so that one choice serves every track of a project, an engine can write it from what it uses, and the pipeline can apply it without a window ([export.md](export.md), section 2) |
+| 13 | Musical time in a subset | Kept unless asked otherwise: readers need the position signals for durations in beats and bars without the user ever naming them |
+| 14 | Stream ids in a subset | Kept, with gaps, so that chunks are copied as they are. The Python and Unity readers already look streams up by id |
+| 15 | The reference for export | The pipeline's Python code, once it has it. Until then C15 has no fixture and cannot be run ([conformance.md](conformance.md)) |
 
 ## Open points
 
@@ -133,3 +148,18 @@ be changed without touching the rest:
    measures frame time and load time on a real track. Whether both
    versions are then built to the end, or one is chosen on those
    numbers, is the owner's to say.
+6. **Lighter by other means.** A subset keeps whole signals as they
+   are. A file could also be made lighter by storing a signal in fewer
+   bits or at a lower rate, by keeping part of the track, or by keeping
+   some channels, labels or attributes of an event stream. Each of
+   those changes values or what a reader can ask, and needs its own
+   rules in [schemas/xas2.md](../../schemas/xas2.md). Proposed: not in
+   version 1; look at the sizes of real subsets first.
+7. **Exporting without being asked.** After a reload, a viewer could
+   write the subset again by itself, so that an engine watching the
+   subset sees each bake. Proposed: not in version 1; *Export again* is
+   one key.
+8. **Exporting without a window and without Python.** The pipeline's
+   command applies a selection from a script. A project with no Python
+   has only the window. Proposed: a command-line switch of the desktop
+   viewer, if the Rust version is built.

@@ -74,6 +74,7 @@ The page must be served over `http://localhost` or HTTPS. Opened from
 | Hash | `crypto.subtle.digest` | Native speed |
 | Heavy work | Web Workers | Section 4.2 |
 | Files | File System Access API where there is one; file input and drop elsewhere | Section 4.6 |
+| Writing a subset | A writer of our own; `showSaveFilePicker` where there is one, a download elsewhere | Section 4.9 |
 
 **No runtime dependency to begin with.** The built viewer is our code
 only. A dependency is added when a milestone shows the need (a WASM
@@ -94,10 +95,12 @@ viewer/web/
   PLAN.md  README.md  package.json  tsconfig.json  vite.config.ts
   index.html
   src/
-    xas/       reader (header, descriptor, index, chunks, CRC-32C) and
-               the operations: sample, normalised, eventsIn, segmentAt
+    xas/       reader (header, descriptor, index, chunks, CRC-32C), the
+               operations: sample, normalised, eventsIn, segmentAt, and
+               the writer of subsets
     model/     signals, pages, musical time, Now, Cursor, Selection,
-               summary, checks, pairing, reload, texts of messages
+               summary, checks, pairing, reload, selections for export,
+               texts of messages
     derived/   waveform levels, levels for curves and images, FFT,
                decimation, constant-Q transform
     audio/     header sniffing, decoding, the part analysed, alignment,
@@ -105,13 +108,15 @@ viewer/web/
     gl/        context, programs, data on the processor, label atlas,
                one module per renderer, the frame
     ui/        window, transport, page list, header, banner, panels,
-               summary, tree, status, menu, keys, settings, help
+               summary, tree, status, menu, keys, settings, help, the
+               export panel
     host/      opening, dropping, folders, handles, watching
     workers/   entry points of the workers
     bench/     bench mode
     main.ts
   test/
-    unit/      Vitest: conformance C1 to C8, C11, C12, and unit tests
+    unit/      Vitest: conformance C1 to C8, C11, C12, C15, and unit
+               tests
     browser/   Playwright: C9, C10, C13, drawing smoke tests, bench
 ```
 
@@ -370,11 +375,58 @@ the code does.
 If JavaScript is too slow for P10, compile the transform to WASM. Do
 not start there.
 
+### 4.9 Exporting a subset
+
+[export.md](../spec/export.md): the user ticks signals and the viewer
+writes a second XAS file holding those alone. It is the one place where
+this viewer writes a file, and it does so in the browser, with no
+server and no Python.
+
+**Two pure functions** in `xas/` and `model/`, which run in Node for
+the tests and in the load worker in the page:
+
+| Function | Does |
+| --- | --- |
+| `resolve(descriptor, selection)` | Sections 2.2 to 2.4 of the specification: the kept signals, the unmatched patterns, the notes, the size |
+| `writeSubset(source: Uint8Array, selection)` | Section 3: returns the bytes of the subset |
+
+- **Work on the bytes of the source**, not on the decoded arrays. A
+  chunk kept whole is one `subarray` copied; a chunk that loses
+  components is rebuilt frame by frame from byte ranges worked out once
+  per stream. Nothing is decoded and encoded again, so nothing can
+  differ.
+- **The source is read again** for the export, through its handle or
+  the `File` it came from. The load worker need not keep the bytes of
+  every file on view.
+- **The descriptor** goes through `JSON.parse` and `JSON.stringify`.
+  A number comes back as the same 64-bit value, which is what the
+  specification asks; `1.0` is written `1`, which is the same JSON
+  number. Two things to check at W1, not here: `JSON.parse` refuses
+  `NaN`, which Python's writer can produce, and loses integers above
+  2^53, which no descriptor holds today.
+- **Patterns** are those of the page table: one matcher serves both.
+
+**Saving.**
+
+| Browser | How |
+| --- | --- |
+| Chrome, Edge | `showSaveFilePicker` with the name offered, then `createWritable`, `write`, `close`. The browser writes beside the target and swaps on `close`, so a reader never sees half a file. `isSameEntry` against the handle of the source gives the refusal of section 4.2 |
+| Others | A `Blob` and a link with `download`. The browser chooses the folder, so the status bar names the file and no place |
+
+The selection file is read and written by the same two means.
+
+**The panel** is a `<dialog>` with the tree of the "All" page, built
+from the same data and a second set of ticks. A few hundred lines at
+most: no virtual list.
+
+**Export again** keeps the selection as data and the handle of the
+target. Without a handle (a download), it downloads again.
+
 ## 5. Tests
 
 | Run by | What |
 | --- | --- |
-| `npm test` | Vitest in Node: C1 to C8, C11, C12, the playhead arithmetic of C13, and unit tests |
+| `npm test` | Vitest in Node: C1 to C8, C11, C12, C15, the playhead arithmetic of C13, and unit tests |
 | `npm run test:browser` | Playwright, Chromium and Firefox: C9, C10, the rest of C13, a smoke test that every page of the conformance file draws without a WebGL error, and that an empty and a silent track do |
 | `npm run bench -- <audio> [xas]` | C14: Playwright starts Chromium on the bench mode and writes the JSON of [performance.md](../spec/performance.md), section 5 |
 | `npm run check` | `tsc --noEmit` and the linter |
@@ -509,7 +561,26 @@ in Chrome: run `sonosthesia-audio bake` on a track on view and see the
 new file within P12, without a break in playback. In Firefox the
 status bar says there is no watching.
 
-### W7. Performance (medium)
+### W7. Export (medium)
+
+Section 4.9: selections, resolving, the writer, the panel, saving,
+*Export again*, the `Subset` row of the summary
+([export.md](../spec/export.md); [data.md](../spec/data.md),
+section 10).
+
+- The writer and `resolve` can be written as soon as W1 is done; the
+  panel needs W3, and saving needs W6.
+- C15 needs `fixtures/export/`, which the Python side makes
+  ([docs/Phase3.md](../../docs/Phase3.md), milestone M2). If it is not
+  there yet, test the writer against our own reader, as
+  [conformance.md](../spec/conformance.md), section 3, says, and note
+  in section 10 that C15 is owed.
+
+**Passes:** C15; a subset of a real file, written in Chrome and in
+Firefox, opens in this viewer, in the Qt viewer and in the Unity
+reader; P15.
+
+### W8. Performance (medium)
 
 The bench mode of [performance.md](../spec/performance.md), section 5,
 as `?bench`; the run through Playwright; every budget measured on the
@@ -518,7 +589,7 @@ with its reason.
 
 **Passes:** C14, with P1 to P13 in section 9.
 
-### W8. Finish (small)
+### W9. Finish (small)
 
 - A page-by-page comparison with the Qt viewer on two real tracks.
 - The static build (`npm run build`), with relative paths so that it
@@ -538,11 +609,12 @@ with its reason.
 | 3 | The transform misses P10 | W0 | WASM for the FFT and the kernels; more workers |
 | 4 | Text: thousands of different labels on a lyrics page | W2 | Draw labels into the atlas in slices of a few milliseconds, the ones on view first |
 | 5 | Memory on the long track: 45 minutes of stereo floats is 1 GB before anything else | W0 | A tab on a desktop is normally given that much. If it is not, there is no way round it: an `AudioBuffer` holds floats. The limit of [audio.md](../spec/audio.md), section 1, would then have to be lower in a browser, which is a change of the specification for the owner to decide |
-| 6 | The collector pauses a frame | W7 | Section 4.3, allocation. Find the source with the profiler, do not guess |
+| 6 | The collector pauses a frame | W8 | Section 4.3, allocation. Find the source with the profiler, do not guess |
 | 7 | No watching outside Chrome and Edge | Known | Allowed by [window.md](../spec/window.md), section 9 |
 | 8 | A key belongs to the browser | W3 | Every action is also in the menu of the page |
 | 9 | Measuring frames wrongly | W0 | Section 5: the time between frames with the rate unlocked, not our own work alone |
-| 10 | A machine without a graphics processor draws WebGL in software | W7 | Say so in the status bar when the renderer reported is a software one; no budget holds there |
+| 10 | A machine without a graphics processor draws WebGL in software | W8 | Say so in the status bar when the renderer reported is a software one; no budget holds there |
+| 11 | The reference for export is not built when W7 starts | W7 | The writer is tested against our own reader until `fixtures/export/` exists; C15 is then run, and any difference settled against the specification before either side is changed |
 
 ## 8. Decisions
 
@@ -562,6 +634,7 @@ W0:
 | 5 | Runtime dependencies | None to begin with; each one added is listed here with its licence |
 | 6 | Reference browsers | Chrome and Edge; Firefox and Safari without watching |
 | 7 | Where the viewer is hosted | Not decided; nothing is published without the owner |
+| 8 | Writing subsets | In the page, by a writer of our own: the viewer has to work with no Python and no server |
 
 Dependencies added:
 
@@ -576,7 +649,7 @@ be opened with it from the file manager in Chrome and Edge.
 
 ## 9. Measurements
 
-Filled by W0 and W7. One block per run: the date, the commit, the
+Filled by W0 and W8. One block per run: the date, the commit, the
 machine, the display and its scale, the browser and its version, the
 track.
 
@@ -596,10 +669,10 @@ number of streams; the files are not committed):
 **Decoding** (W0), per browser and file of `fixtures/audio/`: length,
 clicks, verdict.
 
-**Frames** (W0, W7), per page and mode: median, 95th percentile,
+**Frames** (W0, W8), per page and mode: median, 95th percentile,
 largest, frames. Against P1 to P5.
 
-**Loading** (W0, W7): P7 to P13.
+**Loading** (W0, W8): P7 to P13.
 
 ## 10. State
 
@@ -612,8 +685,14 @@ largest, frames. Against P1 to P5.
 | W4 Audio | Not started | |
 | W5 Waveform and spectrogram | Not started | |
 | W6 Files | Not started | |
-| W7 Performance | Not started | |
-| W8 Finish | Not started | |
+| W7 Export | Not started | Needs `fixtures/export/` for C15 |
+| W8 Performance | Not started | |
+| W9 Finish | Not started | |
+
+**Spec changes** since this plan was written:
+
+- 2026-12-10: [export.md](../spec/export.md) added at the owner's
+  request, with C15 and P15. Covered by section 4.9 and milestone W7.
 
 **Spec changes** made by the Rust version that this one must follow:
 

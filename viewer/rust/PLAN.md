@@ -77,7 +77,7 @@ Cargo finds the right one by itself; do not put a linker on the path.
 | Hash | `sha2` | SHA-256 of the audio file |
 | Checksum | `crc32c` | CRC-32C (Castagnoli). `crc32fast` is the other CRC-32 and is wrong here |
 | Watching | `notify`, and a look once a second | [data.md](../spec/data.md), section 5, asks for both |
-| Open dialog | `rfd` | The dialog of the system |
+| Open and save dialogs | `rfd` | The dialogs of the system |
 | Command line | `clap` | [window.md](../spec/window.md), section 9 |
 
 Licences: all of these were MIT or Apache-2.0 when this was written,
@@ -97,7 +97,8 @@ viewer/rust/
   crates/
     xas/           The reader: header, descriptor, index, chunks,
                    CRC-32C, and the operations sample, normalised,
-                   events_in, segment_at. No other crate of ours.
+                   events_in, segment_at. Selections and the writer of
+                   subsets. No other crate of ours.
     viewer-core/   Signals, pages, musical time, the panels' contents,
                    summary, checks, pairing, reload; waveform levels,
                    levels for curves and images, the transform; the
@@ -340,11 +341,38 @@ FFT plan and a scratch buffer per thread. `librosa.cqt` works this way
 and is within the tolerance (99.9% of the strong cells), so the method
 is known to pass; C8 says whether the code does.
 
+### 4.9 Exporting a subset
+
+[export.md](../spec/export.md): the user ticks signals and the viewer
+writes a second XAS file holding those alone. It is the one place where
+this viewer writes a file.
+
+- **In the crate `xas`**, so that a tool without a window can use it:
+  `resolve(&descriptor, &selection)` for sections 2.2 to 2.4 of the
+  specification, and `write_subset(source: &[u8], &selection) ->
+  Vec<u8>` for section 3.
+- **Work on the bytes of the source**, not on the decoded arrays: a
+  chunk kept whole is a slice copied, a chunk that loses components is
+  rebuilt frame by frame from byte ranges worked out once per stream.
+- **The descriptor** is a `serde_json::Value`, changed in place and
+  written back, so that properties this code does not know survive.
+  Turn on `preserve_order`. Check in a test that every number of the
+  conformance descriptor is written back to the same value.
+- **Writing**: to a temporary name in the folder of the target, then a
+  rename. The source as target is refused by comparing canonical paths.
+- **The panel** is a window of egui over the main one, with the tree
+  of the "All" page and a second set of ticks. The save dialog is that
+  of `rfd`. Writing runs on the loader thread.
+- A switch of the command line that exports with no window is open
+  point 8 of [the specification](../spec/README.md). It is not built
+  unless the owner asks; `write_subset` being in `xas` is what would
+  make it small.
+
 ## 5. Tests
 
 | Run by | What |
 | --- | --- |
-| `cargo test --workspace` | C1 to C13, and unit tests. No window, no graphics processor, no audio device |
+| `cargo test --workspace` | C1 to C13 and C15, and unit tests. No window, no graphics processor, no audio device |
 | `cargo run --release -p viewer -- --bench <audio> [xas] --bench-out <file>` | C14: the bench mode of [performance.md](../spec/performance.md), section 5 |
 | `cargo clippy --workspace --all-targets`, `cargo fmt --check` | Clean before a milestone is called done |
 
@@ -476,7 +504,25 @@ hand, `--no-watch`.
 hand: run `sonosthesia-audio bake` on a track on view and see the new
 file within P12, without a break in playback.
 
-### R8. Performance and finish (medium)
+### R8. Export (small)
+
+Section 4.9: selections, resolving, the writer, the panel, *Export
+again*, the `Subset` row of the summary
+([export.md](../spec/export.md); [data.md](../spec/data.md),
+section 10).
+
+- The writer and `resolve` can be written as soon as R1 is done; the
+  panel needs R4.
+- C15 needs `fixtures/export/`, which the Python side makes
+  ([docs/Phase3.md](../../docs/Phase3.md), milestone M2). If it is not
+  there yet, test the writer against our own reader, as
+  [conformance.md](../spec/conformance.md), section 3, says, and note
+  in section 10 that C15 is owed.
+
+**Passes:** C15; a subset of a real file opens in this viewer, in the
+Qt viewer and in the Unity reader; P15.
+
+### R9. Performance and finish (medium)
 
 - The bench mode; every budget measured on the reference track and the
   long track; what misses is fixed or recorded with its reason.
@@ -502,7 +548,7 @@ file within P12, without a break in playback.
 | 5 | The device does not play the file's rate | R0, R5 | Section 4.5: it is expected on Windows |
 | 6 | Start-up is slow because the graphics device takes long to make | R0 | Try the other backend of the system (DX12 or Vulkan on Windows); show the window before the device is asked for anything heavy |
 | 7 | Memory on the long track: 45 minutes of stereo floats is 1 GB, and the resampled copy as much again | R0 | Resample in place of the decoded copy only after the waveform and the transform are done, or keep the copy for playback as 16-bit. P13 is stated for the reference track |
-| 8 | macOS and Linux are not looked at | R8 | The plan is built and measured on Windows. Say in the README what was run where |
+| 8 | macOS and Linux are not looked at | R9 | The plan is built and measured on Windows. Say in the README what was run where |
 
 ## 8. Decisions
 
@@ -534,7 +580,7 @@ are published with a release of the repository, and for which systems.
 
 ## 9. Measurements
 
-Filled by R0 and R8. One block per run: the date, the commit, the
+Filled by R0 and R9. One block per run: the date, the commit, the
 machine, its graphics, the display and its scale, the backend, the
 track.
 
@@ -554,10 +600,10 @@ number of streams; the files are not committed):
 **Decoding** (R0), per file of `fixtures/audio/`: length, clicks,
 verdict.
 
-**Frames** (R0, R8), per page and mode: median, 95th percentile,
+**Frames** (R0, R9), per page and mode: median, 95th percentile,
 largest, frames. Against P1 to P5.
 
-**Loading** (R0, R8): P7 to P13.
+**Loading** (R0, R9): P7 to P13.
 
 ## 10. State
 
@@ -571,7 +617,13 @@ largest, frames. Against P1 to P5.
 | R5 Audio | Not started | |
 | R6 Waveform and spectrogram | Not started | |
 | R7 Files | Not started | |
-| R8 Performance and finish | Not started | |
+| R8 Export | Not started | Needs `fixtures/export/` for C15 |
+| R9 Performance and finish | Not started | |
+
+**Spec changes** since this plan was written:
+
+- 2026-12-10: [export.md](../spec/export.md) added at the owner's
+  request, with C15 and P15. Covered by section 4.9 and milestone R8.
 
 **Spec changes** made by the web version that this one must follow:
 

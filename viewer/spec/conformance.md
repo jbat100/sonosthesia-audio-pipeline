@@ -23,6 +23,7 @@ needs no screen and no audio device, except C13 and C14.
 | `viewer/summary.json` | The rows of the summary |
 | `viewer/waveform.json` | The waveform levels of a signal defined by a formula |
 | `viewer/spectrogram.json`, `viewer/spectrogram.u8` | A signal defined by a formula, and its reference spectrogram |
+| `export/selection.xsel.json`, `export/subset.xas`, `export/export.expected.json` | **Not made yet.** A selection, the subset of the conformance file it gives, and what resolving it answers. They are made when the pipeline has the reference ([docs/Phase3.md](../../docs/Phase3.md)) |
 
 Numbers in the JSON files are rounded to six decimals.
 
@@ -44,6 +45,7 @@ Numbers in the JSON files are rounded to six decimals.
 | C12 | **Reload** | A clock of the test's own | The waits of [data.md](data.md), section 5: no try before 0.3 s; a refused file tried again every 0.25 s; giving up at 10 s with the reader's message; only the XAS side replaced when `source.sha256` is unchanged, everything otherwise; what is kept in each case |
 | C13 | **Playback** | The engine, driven by the test without a device where the platform allows | The table of [audio.md](audio.md), section 4: the fades, a seek while playing and while paused, the end of the track, play at the end, a grain per move of a drag and none at rest, the gain. The playhead of section 5: never before the start of the run, the cursor exactly while paused, the target after a seek |
 | C14 | **Performance** | A real track | The bench mode of [performance.md](performance.md), section 5, with its results against P1 to P13 recorded in the plan |
+| C15 | **Export** | `export/`, with `xas2/conformance.xas` as the source | Resolving the selection gives the kept signals, the unmatched patterns and the notes of `export.expected.json`. The subset written opens in the implementation's own reader with every checksum right. Its descriptor equals that of `subset.xas` as JSON, `subset.tool` apart. Its chunks are those of `subset.xas` in number and order, each equal byte for byte in header and payload. The cases of C1 that ask for a kept signal give the same results on the subset. The refusals of [export.md](export.md), sections 2.1, 2.2 and 4.2, are made with their messages. A subset of the subset has the `subset.of` of the first |
 
 ## 3. What the tests do not cover
 
@@ -55,6 +57,10 @@ Numbers in the JSON files are rounded to six decimals.
   writes from [pages.md](pages.md) and [drawing.md](drawing.md), and
   seen on a real `standard` file with stems.
 - **Synchrony** (P14) and **drop-outs** (P6), which need ears.
+- **The export panel.** C15 tests what is written, not how it is
+  chosen. Until `fixtures/export/` exists, an implementation tests its
+  writer against its own reader: every kept signal must read back with
+  the values it had.
 
 ## 4. Keeping the fixtures
 

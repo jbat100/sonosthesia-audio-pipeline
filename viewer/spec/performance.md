@@ -73,6 +73,7 @@ input for longer than a frame.
 | P11 | To the checksums verified | At most 1 s |
 | P12 | From a rewritten file being complete to the new XAS side on view | At most 0.5 s, of which 0.3 s is the wait of [data.md](data.md), section 5 |
 | P13 | Memory for the reference track | At most 400 MB |
+| P15 | Writing a subset of the reference file ([export.md](export.md)), from *Export* to the file complete | At most 1 s, with no frame over P1 and no drop-out |
 
 **Synchrony.**
 
