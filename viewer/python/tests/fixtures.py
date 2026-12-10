@@ -1,4 +1,4 @@
-"""Tracks for the tests: synthetic audio from the pipeline's `tests/synth.py`,
+"""Tracks for the tests: synthetic audio from the pipeline's `pipeline/tests/synth.py`,
 analysed by the pipeline as its own tests do. Each is made once per run.
 
 No test here needs an audio device or downloads a model: beats come from
@@ -14,8 +14,8 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tests"))
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "pipeline" / "tests"))
 
 import synth  # noqa: E402
 from sonosthesia_audio_pipeline import analysers  # noqa: E402,F401

@@ -8,16 +8,16 @@ example on a Unity Timeline.
 > **Version 3 is in development on this branch.** It writes XAS version 2,
 > which the readers for version 1 files do not open. The released version
 > (2.2, XAS version 1) is on the `release/2.2` branch and on PyPI.
-> The design is in [docs/Phase1.md](docs/Phase1.md). A [viewer](#viewer)
+> The design is in [docs/Phase1.md](../docs/Phase1.md). A [viewer](#viewer)
 > for XAS files is a second package of this repository.
 
 ## Install
 
 Python 3.11 or later. Version 3 is not on PyPI yet; install it from a clone
-of this branch:
+of this branch, from its root (the package is in `pipeline/`):
 
 ```
-pip install -e ".[all]"
+pip install -e "pipeline[all]"
 ```
 
 The base install analyses the mix. Extras add capabilities, all with
@@ -88,7 +88,7 @@ sonosthesia-audio analyse Track.mp3 --score Track.mid
 The MIDI file does not have to match the recording in tempo, start or
 length: its time signatures guide the bar lines in any case, and its notes
 are written to the file where they can be aligned to the audio. See
-[docs/Corrections.md](docs/Corrections.md).
+[docs/Corrections.md](../docs/Corrections.md).
 
 ### Licence modes
 
@@ -113,7 +113,7 @@ baked into the file on request:
 sonosthesia-audio analyse Track.mp3 --responses standard
 ```
 
-See [docs/Recipes.md](docs/Recipes.md).
+See [docs/Recipes.md](../docs/Recipes.md).
 
 ### Configuration and the cache
 
@@ -130,13 +130,13 @@ preset = "standard"
 ```
 
 `[axes]` and `[tags]` tables define semantic axes and tag lists
-([docs/Signals.md](docs/Signals.md#semantic-axes-and-tags)), and
+([docs/Signals.md](../docs/Signals.md#semantic-axes-and-tags)), and
 `[options."<analyser>"]` sets the options of an analyser, for instance
 `checkpoint = "openai/whisper-large-v3-turbo"` under
 `[options."lyrics.words"]`.
 
 `<Track>.xan.toml` beside a track holds what is specific to it
-([corrections](docs/Corrections.md) and recipes).
+([corrections](../docs/Corrections.md) and recipes).
 
 Analysis results are cached per analyser (in `%LOCALAPPDATA%/sonosthesia-audio`
 or `~/.cache/sonosthesia-audio`; `--cache` or `SONOSTHESIA_CACHE` to move
@@ -150,7 +150,7 @@ rewrites the file from the cache after editing recipes or corrections.
 
 ## What a file contains
 
-[docs/Signals.md](docs/Signals.md) lists the signals. Implemented so far:
+[docs/Signals.md](../docs/Signals.md) lists the signals. Implemented so far:
 
 - Signal descriptors per frame for the mix and each stem: loudness, peak,
   seven band levels, brightness, spread, rolloff, noisiness, flux; for the
@@ -181,7 +181,7 @@ rewrites the file from the cache after editing recipes or corrections.
 
 ## The format
 
-[schemas/xas2.md](schemas/xas2.md) specifies XAS version 2 and the operations
+[schemas/xas2.md](../schemas/xas2.md) specifies XAS version 2 and the operations
 a reader provides. `sonosthesia_audio_pipeline/reader.py` is a reference
 reader in Python:
 
@@ -207,12 +207,12 @@ signal and event on one time axis, with playback and a playhead over
 everything drawn. It is the way to check by eye and by ear that a bar
 line, a chord or a kick sits where the music puts it.
 
-It is a second package, in [viewer/](viewer/), with its own version and
+It is a second package, in [viewer/python/](../viewer/python/), with its own version and
 its own dependencies (PySide6, pyqtgraph and sounddevice). The pipeline
 does not depend on it. From a clone:
 
 ```
-pip install -e . -e viewer
+pip install -e pipeline -e viewer/python
 sonosthesia-audio-view Track.mp3              # finds Track.xas beside it
 sonosthesia-audio-view Track.xas              # finds the audio named in the file
 ```
@@ -229,14 +229,19 @@ sonosthesia-audio-view Track.xas              # finds the audio named in the fil
   keeps the page and the range on view.
 
 The viewer only reads: it writes no file and runs no analysis. See
-[docs/Viewer.md](docs/Viewer.md).
+[docs/Viewer.md](../docs/Viewer.md).
+
+This viewer is slow to move on a real track. What a viewer does is now
+written down without reference to Python or Qt, in
+[viewer/spec/](../viewer/spec/README.md), and a web version and a Rust
+version are planned from it: see [viewer/](../viewer/README.md).
 
 ## Development
 
 ```
 python -m venv .venv
-.venv/bin/pip install -e ".[all]"        # .venv\Scripts\pip on Windows
-.venv/bin/python -m unittest discover -s tests
+.venv/bin/pip install -e "pipeline[all]"        # .venv\Scripts\pip on Windows
+.venv/bin/python -m unittest discover -s pipeline/tests
 ```
 
 Tests that need a model (Beat This!, CLAP, Whisper) are skipped when its
@@ -253,8 +258,8 @@ The viewer has its own tests, which need no audio device, screen or
 model:
 
 ```
-.venv/bin/pip install -e viewer
-.venv/bin/python -m unittest discover -s viewer/tests
+.venv/bin/pip install -e viewer/python
+.venv/bin/python -m unittest discover -s viewer/python/tests
 ```
 
 ## Releasing
@@ -265,9 +270,9 @@ builds.
 
 | Package | Tag | Workflow | Version read from |
 | --- | --- | --- | --- |
-| Pipeline 3.x, on `dev` | `pipeline-v<version>` | `.github/workflows/publish.yml` | `pyproject.toml` |
-| Pipeline 2.2.x, on `release/2.2` | `v<version>` | The older workflow file of that branch | `pyproject.toml` |
-| Viewer | `viewer-v<version>` | `.github/workflows/publish-viewer.yml` | `viewer/pyproject.toml` |
+| Pipeline 3.x, on `dev` | `pipeline-v<version>` | `.github/workflows/publish.yml` | `pipeline/pyproject.toml` |
+| Pipeline 2.2.x, on `release/2.2` | `v<version>` | The older workflow file of that branch | `pyproject.toml`, at the root on that branch |
+| Viewer | `viewer-v<version>` | `.github/workflows/publish-viewer.yml` | `viewer/python/pyproject.toml` |
 
 - On `dev` a tag named `v3.0.0` starts nothing and reports nothing. The
   pipeline tag is `pipeline-v3.0.0`.

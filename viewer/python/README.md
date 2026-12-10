@@ -14,10 +14,10 @@ file and runs no analysis.
 ## Install
 
 Python 3.11 or later. Until both packages are on PyPI, install from a
-clone of the pipeline repository:
+clone of the pipeline repository, at its root:
 
 ```
-pip install -e . -e viewer
+pip install -e pipeline -e viewer/python
 ```
 
 The viewer adds PySide6 (the `PySide6-Essentials` wheel), pyqtgraph and
@@ -107,7 +107,7 @@ The full description is in
 ## Development
 
 ```
-python -m unittest discover -s viewer/tests
+python -m unittest discover -s viewer/python/tests
 ```
 
 The tests make their XAS files with the pipeline from synthetic audio.
