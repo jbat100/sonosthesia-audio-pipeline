@@ -4,9 +4,10 @@ Being built. This folder will hold a viewer of `.xas` files that
 runs in a web browser: TypeScript, WebGL2 for the lanes, Web Audio for
 playback, and nothing to install. Milestones W0 (measurements), W1
 (the reader and the model, tested against the shared fixtures), W2
-(drawing a file) and W3 (the window) are done (PLAN.md, sections 9 and
-10): it opens an `.xas` file and shows its pages, panels and summary,
-without audio yet.
+(drawing a file), W3 (the window) and W4 (audio) are done (PLAN.md,
+sections 9 and 10): it opens an `.xas` file and its audio, shows the
+pages, panels and summary, checks the pair and plays it; the waveform
+and the spectrogram are not drawn yet.
 
 - **What it does** is in [the specification](../spec/README.md), which
   it shares with the other viewers.
@@ -16,7 +17,7 @@ without audio yet.
 ```
 npm install
 npx playwright install chromium firefox   # once, for the tests in a browser
-npm run dev              # the viewer on http://localhost: Open… an .xas file
+npm run dev              # the viewer on http://localhost: Open… an .xas file and its audio
 npm test                 # tests that need no browser
 npm run test:browser     # those that need one, in Chromium and Firefox
 npm run check            # types and lint
@@ -30,7 +31,9 @@ a playhead to judge synchrony by eye and ear.
 
 `SHOTS=<folder> npx playwright test viewer` saves a picture of every page
 of the test files, whole and zoomed in, for comparing with the Qt viewer;
-`TIMES=1` prints the time to build each page.
+`TIMES=1` prints the time to build each page, and with
+`npx playwright test playback` the time to decode and check the audio
+of the real tracks.
 
 Node.js is needed to build and test. A built viewer needs only a
 browser; Chrome or Edge for watching a file as `bake` rewrites it.

@@ -3,9 +3,10 @@
 // section 4.5, over the clicks. A person judges by eye and ear: the square
 // lights as the playhead crosses a click, and the sound should come with it.
 //
-// Two readings of the formula can be compared: subtracting outputLatency, as
-// the plan writes it, or not, since getOutputTimestamp's contextTime is meant
-// to be the time being heard already.
+// Two readings of the formula can be compared: not subtracting outputLatency,
+// as the viewer does since getOutputTimestamp's contextTime is meant to be the
+// time being heard already (PLAN.md, section 8), or subtracting it, as the
+// plan first wrote it.
 
 import { audibleTick, contextTimeNow } from "../audio/clock";
 
@@ -19,7 +20,7 @@ export function runClock(): void {
       <p>A click every ${EVERY} s, louder every fourth. The square lights when the playhead crosses a click.
       Use a wired output. P14: the light and the sound within 10 ms.</p>
       <p><button id="play">Play</button> <button id="stop">Stop</button>
-      <label><input type="checkbox" id="lat" checked> subtract outputLatency</label>
+      <label><input type="checkbox" id="lat"> subtract outputLatency</label>
       <label>offset (ms) <input type="number" id="off" value="0" step="5" style="width:5em"></label></p>
       <p id="info"></p>
       <canvas id="c" width="1200" height="160"></canvas>

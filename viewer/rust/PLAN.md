@@ -631,6 +631,11 @@ largest, frames. Against P1 to P5.
   size of a stream on the Streams tab is the sum of the *payload* sizes
   of its chunks (`payloadSize` of the index), not the stored sizes.
   That is what the Qt viewer and `fixtures/viewer/summary.json` do.
+- 2026-12-10 (web W4): [conformance.md](../spec/conformance.md), C10:
+  `match` at the offsets listed is checked to `0.04`, not `0.01`, where
+  the MP3 decoder clips at full scale. The browsers' decoders do; the
+  reference keeps the peaks of `drums.mp3` above full scale. A Rust
+  decoder that keeps them is held to `0.01`.
 
 **Differences from the Qt viewer** found when comparing, and how each
 was settled:

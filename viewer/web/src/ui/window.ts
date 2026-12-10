@@ -3,6 +3,10 @@
 // drawn per display refresh when something changed. Each part makes its
 // elements once and is updated from here; no part reads another.
 
+import { PeakMatcher, SEARCH, alignmentCheck, peaksOf, result, type Alignment } from "../audio/align";
+import { AudioError, decodeAudio, playable, type Decoded } from "../audio/decode";
+import { Engine } from "../audio/engine";
+import { heardTime, openOutput, setDevice } from "../audio/output";
 import { Frame, metreTicks, type LaneSlot } from "../gl/frame";
 import { Gpu } from "../gl/gpu";
 import { LaneGl } from "../gl/lane";
@@ -14,11 +18,14 @@ import { planLane, pick, valueTicks, type LanePlan, type Tick } from "../model/l
 import { buildPages, freshState, pageOnView, type Page, type ViewState } from "../model/pages";
 import { cursorRows, cursorTime, selectionRows } from "../model/panels";
 import { clockText, fixed } from "../model/pyfmt";
+import { lookupAmong } from "../host/files";
+import { AUDIO_EXTENSIONS, PairingError, completes, resolvePair, stem, XAS_EXTENSION, type Pair } from "../model/pairing";
 import { TimeRange, ZOOM_NOTCH } from "../model/range";
 import { XasModel } from "../model/signals";
-import { checksumsCheck, type Check } from "../model/summary";
+import { checksumsCheck, runChecks, type AudioFacts, type Check } from "../model/summary";
 import { Metre, nowRows } from "../model/time";
 import type { LoadReply, LoadRequest } from "../workers/load.worker";
+import { AudioDialog } from "./audio";
 import { el } from "./dom";
 import { Help } from "./help";
 import { AXIS_WIDTH, stackLanes, type LaneBox } from "./layout";
@@ -56,6 +63,38 @@ export interface ViewerProbe {
   records(): number[];
   /** Bar lines, in seconds. */
   bars(): number[];
+  /** The audio side: decoded, played, its checks. */
+  audio(): AudioProbe;
+  checks(): Check[];
+  /** The text of the banner, a line per problem. */
+  banner(): string[];
+}
+
+export interface AudioProbe {
+  present: boolean;
+  pending: boolean;
+  error: string;
+  rate: number;
+  length: number;
+  channels: number;
+  playing: boolean;
+  /** The offset found by the alignment check, when trusted. */
+  offset: number;
+  /** The output's note or error, as the transport shows it. */
+  output: string;
+  /** Whether the engine (and the output) has been made: on the first gesture that needs sound. */
+  engine: boolean;
+  /** Times of the last load of the audio, in ms: decoding, the alignment check, and from the start to playable. */
+  ms: { decode: number; align: number; total: number };
+}
+
+/** The audio of the track on view. */
+interface AudioSide {
+  file: File;
+  buffer: AudioBuffer;
+  rate: number;
+  facts: AudioFacts;
+  alignment: Alignment | null;
 }
 
 /** The pointer must move this far for a press to be a drag and not a click. */
@@ -70,6 +109,8 @@ const ATLAS_SLICE = 4;
 const NOW_PERIOD = 100;
 const CURSOR_PERIOD = 1000 / 30;
 const TITLE = "Sonosthesia Audio Viewer";
+/** Time the alignment check may take before giving the page a turn, in ms. */
+const ALIGN_SLICE = 8;
 
 type Drag =
   | { kind: "pan"; id: number; x: number; t0: number; moved: boolean }
@@ -102,11 +143,23 @@ export class AppWindow {
   private readonly side = new SidePanel();
   private readonly status = new StatusBar();
   private readonly help = new Help();
+  private readonly audioDialog: AudioDialog;
   private readonly input: HTMLInputElement;
 
   // the track
   private file: File | null = null;
+  private audioFile: File | null = null;
   private model: XasModel | null = null;
+  private audio: AudioSide | null = null;
+  private audioError = "";
+  private audioPending = false;
+  private note = "";
+  private checksums: Check | null = null;
+  private engine: Engine | null = null;
+  private ctx: AudioContext | null = null;
+  private ctxRate = 0;
+  private outputText = "";
+  private audioMs = { decode: 0, align: 0, total: 0 };
   private xasError: string | null = null;
   private metre: Metre | null = null;
   private pages: Page[] = [];
@@ -157,13 +210,20 @@ export class AppWindow {
 
     this.input = el("input");
     this.input.type = "file";
-    this.input.accept = ".xas";
+    this.input.accept = [XAS_EXTENSION, ...AUDIO_EXTENSIONS].join(",");
     this.input.multiple = true;
     this.input.hidden = true;
     this.input.addEventListener("change", () => {
-      const file = this.input.files ? Array.from(this.input.files).find((f) => /\.xas$/i.test(f.name)) : undefined;
-      if (file) void this.open(file);
+      const files = this.input.files ? Array.from(this.input.files) : [];
+      if (files.length) void this.openFiles(files);
       this.input.value = "";
+    });
+    this.audioDialog = new AudioDialog({
+      device: (id) => {
+        this.change({ device: id });
+        if (this.ctx) setDevice(this.ctx, id).catch((e: unknown) => this.setOutput(`no audio output: ${e instanceof Error ? e.message : String(e)}`));
+      },
+      latency: (ms) => this.change({ latencyMs: ms }),
     });
 
     this.menu = new Menu([
@@ -183,11 +243,14 @@ export class AppWindow {
         { label: "Follow: next mode", keys: "F", action: () => this.cycleFollow() },
       ]],
       ["Playback", [
-        { label: "Play or pause", keys: "Space", action: () => this.playPause(), enabled: () => false },
+        { label: "Play or pause", keys: "Space", action: () => this.playPause(), enabled: () => this.audio !== null },
         { label: "Back to the start", keys: "Home", action: () => this.seek(0) },
-        { label: "Stop", action: () => this.stop(), enabled: () => false },
+        { label: "Stop", action: () => this.stop(), enabled: () => this.audio !== null },
         { label: "Previous record", keys: "Left", action: () => this.step(-1) },
         { label: "Next record", keys: "Right", action: () => this.step(1) },
+        "-",
+        { label: "Output device…", action: () => this.audioDialog.show(this.settings.device, this.settings.latencyMs, "device") },
+        { label: "Latency offset…", action: () => this.audioDialog.show(this.settings.device, this.settings.latencyMs, "latency") },
       ]],
       ["Help", [{ label: "Keys and mouse", keys: "F1", action: () => this.help.toggle() }]],
     ]);
@@ -199,7 +262,10 @@ export class AppWindow {
       normalised: (on) => this.setNormalised(on),
       grid: (on) => this.setGrid(on),
       follow: () => this.cycleFollow(),
-      volume: (v) => this.change({ volume: v }),
+      volume: (v) => {
+        this.change({ volume: v });
+        this.engine?.setVolume(v);
+      },
     });
 
     this.navEl = el("div", "navigator");
@@ -262,7 +328,7 @@ export class AppWindow {
     this.root.append(
       this.menu.el, this.transport.el, this.navEl,
       this.pageList, split("left-split", "pageList", 1, false), pageEl, split("right-split", "side", -1, false), this.side.el,
-      this.status.el, this.input, this.help.el,
+      this.status.el, this.input, this.help.el, this.audioDialog.el,
     );
     parent.append(this.root);
 
@@ -308,56 +374,191 @@ export class AppWindow {
 
   // ------------------------------------------------------------------ files
 
-  async open(file: File, keep = false): Promise<void> {
-    const load = ++this.loads;
-    this.loading = true;
-    this.updateParts();
-    let bytes: ArrayBuffer;
+  /** Opens one or two files (data.md, section 1): a pair, or the other side of the track on view. */
+  async openFiles(files: File[]): Promise<void> {
+    let pair: Pair<File>;
     try {
-      bytes = await file.arrayBuffer();
+      pair = await resolvePair(files, lookupAmong(files));
     } catch (e) {
-      this.loading = false;
-      this.message = `${file.name}: ${e instanceof Error ? e.message : String(e)}`;
+      if (!(e instanceof PairingError)) throw e;
+      this.message = e.message;
       this.updateParts();
       return;
     }
-    this.loadWorker ??= new Worker(new URL("../workers/load.worker.ts", import.meta.url), { type: "module" });
-    const w = this.loadWorker;
-    const ask = (req: LoadRequest, transfer: Transferable[]) =>
-      new Promise<LoadReply>((resolve) => {
-        const on = (e: MessageEvent<LoadReply>) => {
-          if (e.data.load !== load || (e.data.type !== "error" && e.data.type !== req.type)) return;
-          w.removeEventListener("message", on);
-          resolve(e.data);
-        };
-        w.addEventListener("message", on);
-        w.postMessage(req, transfer);
-      });
-    const reply = await ask({ type: "read", load, bytes }, [bytes]);
-    if (load !== this.loads) return;
-    this.file = file;
-    if (reply.type === "read") {
-      this.setModel(new XasModel(reply.file, file.name, file.size), keep);
-      this.xasError = null;
-      this.loading = false;
-      this.message = "";
-      this.updateParts();
-      // the checksums, reported as the fourth check
-      const verified = await ask({ type: "verify", load }, []);
-      if (load !== this.loads) return;
-      this.checks = [checksumsCheck(verified.type === "error" ? verified.message : null)];
-    } else {
-      this.setModel(null, false);
-      this.xasError = `${file.name}: ${reply.type === "error" ? reply.message : "unexpected reply"}`;
-      this.loading = false;
+    const done = completes(pair, { audio: this.audioFile, xas: this.file });
+    // audio given to an XAS file: the XAS side stays. An XAS file given to
+    // audio: both are loaded, since the part of the audio kept depends on it.
+    if (done && pair.audio) await this.load(done, { xas: false, audio: true, keep: true });
+    else await this.load(done ?? pair, { xas: true, audio: true, keep: false });
+  }
+
+  /** Reads the XAS file again, keeping what a reload keeps (data.md, section 5): the audio among them. */
+  async reload(): Promise<void> {
+    if (this.file) await this.load({ xas: this.file, audio: this.audioFile, note: this.note }, { xas: true, audio: false, keep: true });
+  }
+
+  private async load(pair: Pair<File>, how: { xas: boolean; audio: boolean; keep: boolean }): Promise<void> {
+    const load = ++this.loads;
+    this.loading = true;
+    this.message = "";
+    this.note = pair.note;
+    if (how.audio) this.dropAudio(pair.audio);
+    this.updateParts();
+    let verify: Promise<void> = Promise.resolve();
+    if (how.xas) {
+      this.file = pair.xas;
+      if (pair.xas) {
+        const read = await this.readXas(pair.xas, load, how.keep);
+        if (load !== this.loads) return;
+        if (read) verify = this.verifyXas(load);
+      } else {
+        this.xasError = null;
+        this.setModel(null, false);
+      }
     }
+    if (how.audio && pair.audio) await this.loadAudio(pair.audio, load);
+    await verify;
+    if (load !== this.loads) return;
+    this.loading = false;
+    this.refreshChecks();
     this.panelsDirty = true;
     this.updateParts();
   }
 
-  /** Reads the file again, keeping what a reload keeps (data.md, section 5). */
-  async reload(): Promise<void> {
-    if (this.file) await this.open(this.file, true);
+  private ask(req: LoadRequest, transfer: Transferable[]): Promise<LoadReply> {
+    this.loadWorker ??= new Worker(new URL("../workers/load.worker.ts", import.meta.url), { type: "module" });
+    const w = this.loadWorker;
+    return new Promise<LoadReply>((resolve) => {
+      const on = (e: MessageEvent<LoadReply>) => {
+        if (e.data.load !== req.load || (e.data.type !== "error" && e.data.type !== req.type)) return;
+        w.removeEventListener("message", on);
+        resolve(e.data);
+      };
+      w.addEventListener("message", on);
+      w.postMessage(req, transfer);
+    });
+  }
+
+  /** The XAS side, without its checksums. Returns whether it was read. */
+  private async readXas(file: File, load: number, keep: boolean): Promise<boolean> {
+    let bytes: ArrayBuffer;
+    try {
+      bytes = await file.arrayBuffer();
+    } catch (e) {
+      if (load !== this.loads) return false;
+      this.xasError = `${file.name}: ${e instanceof Error ? e.message : String(e)}`;
+      this.setModel(null, false);
+      return false;
+    }
+    const reply = await this.ask({ type: "read", load, bytes }, [bytes]);
+    if (load !== this.loads) return false;
+    if (reply.type === "read") {
+      this.xasError = null;
+      this.setModel(new XasModel(reply.file, file.name, file.size), keep);
+      this.updateParts();
+      return true;
+    }
+    this.xasError = `${file.name}: ${reply.type === "error" ? reply.message : "unexpected reply"}`;
+    this.setModel(null, false);
+    return false;
+  }
+
+  /** The checksums, reported as the fourth check. */
+  private async verifyXas(load: number): Promise<void> {
+    const verified = await this.ask({ type: "verify", load }, []);
+    if (load !== this.loads) return;
+    this.checksums = checksumsCheck(verified.type === "error" ? verified.message : null);
+    this.refreshChecks();
+    this.updateParts();
+  }
+
+  /** Forgets the audio on view; `file` is the one about to be decoded. */
+  private dropAudio(file: File | null): void {
+    this.engine?.close();
+    this.engine = null;
+    this.audio = null;
+    this.audioFile = file;
+    this.audioError = "";
+    this.audioPending = file !== null;
+    this.outputText = "";
+  }
+
+  /** The audio side (data.md, section 2, step 2; audio.md, sections 1 to 3). */
+  private async loadAudio(file: File, load: number): Promise<void> {
+    const model = this.model;
+    const started = performance.now();
+    this.updateParts();
+    let decoded: Decoded;
+    try {
+      const bytes = await file.arrayBuffer();
+      if (load !== this.loads) return;
+      const src = model?.source;
+      const part = src ? { start: typeof src.start === "number" ? src.start : 0, duration: typeof src.duration === "number" ? src.duration : null } : null;
+      decoded = await decodeAudio(bytes, file.name, part, model ? model.duration : null);
+    } catch (e) {
+      if (load !== this.loads) return;
+      this.audioPending = false;
+      this.audioError = e instanceof AudioError ? e.message : `${file.name}: ${e instanceof Error ? e.message : String(e)}`;
+      this.layout();
+      this.updateParts();
+      return;
+    }
+    if (load !== this.loads) return;
+    const facts: AudioFacts = { sha256: decoded.sha256, rate: decoded.rate, length: decoded.channels[0]?.length ?? 0 };
+    const aligning = performance.now();
+    const alignment = model ? await this.align(decoded, model, load) : null;
+    if (load !== this.loads) return;
+    const offset = alignment?.trusted ? alignment.offset : 0;
+    this.audio = { file, buffer: playable(decoded, offset), rate: decoded.rate, facts, alignment };
+    const now = performance.now();
+    this.audioMs = { decode: decoded.decodeMs, align: now - aligning, total: now - started };
+    this.audioPending = false;
+    if (!model) {
+      this.range.reset(this.duration || 1);
+      this.playhead = Math.min(this.playhead, this.duration);
+    }
+    this.setTitle();
+    this.refreshChecks();
+    this.layout();
+    this.updateParts();
+  }
+
+  /** The alignment check (audio.md, section 3), spread over frames of the display. Null when skipped. */
+  private async align(decoded: Decoded, model: XasModel, load: number): Promise<Alignment | null> {
+    const peaks = peaksOf(model);
+    if (typeof peaks === "string") return null;
+    const reach = Math.trunc(SEARCH * decoded.rate);
+    const matcher = new PeakMatcher(decoded.channels, peaks, -reach, reach);
+    while (!matcher.work(performance.now() + ALIGN_SLICE)) {
+      await yieldTask();
+      if (load !== this.loads) return null;
+    }
+    return result(matcher);
+  }
+
+  /** The checks of data.md, section 4, in their order. */
+  private refreshChecks(): void {
+    const checks = runChecks(this.model, this.audio?.facts ?? null);
+    if (this.model && this.audio?.alignment) checks.push(alignmentCheck(this.audio.alignment, this.audio.rate));
+    if (this.checksums) checks.push(this.checksums);
+    this.checks = checks;
+  }
+
+  /** The duration of the track: the XAS file's, else the audio's (data.md, section 2). */
+  private get duration(): number {
+    if (this.model) return this.model.duration;
+    if (this.audio) return this.audio.buffer.length / this.audio.rate;
+    return 0;
+  }
+
+  private setTitle(): void {
+    const name = this.audioFile?.name ?? this.model?.fileName;
+    document.title = name ? `${stem(name)} – ${TITLE}` : TITLE;
+  }
+
+  private setOutput(text: string): void {
+    this.outputText = text;
+    this.updateParts();
   }
 
   private setModel(model: XasModel | null, keep: boolean): void {
@@ -367,17 +568,19 @@ export class AppWindow {
     const bars = this.metre?.bars ?? null;
     this.frame.setMetre(bars && model ? metreTicks(bars, this.metre!.beats, (k) => this.metre!.barNumber(k), model.rate) : null);
     this.navGl.setModel(model);
-    this.checks = [];
+    this.checksums = null;
+    this.refreshChecks();
     const [t0, t1] = [this.range.t0, this.range.t1];
-    this.range.reset(model?.duration ?? 1);
+    this.range.reset(this.duration || 1);
     if (keep) this.range.set(t0, t1);
     else {
       this.playhead = 0;
+      this.engine?.seek(0);
       this.state = freshState();
       this.selection = null;
     }
-    this.playhead = Math.min(this.playhead, model?.duration ?? 0);
-    document.title = model ? `${stemOf(model.fileName)} – ${TITLE}` : TITLE;
+    this.playhead = Math.min(this.playhead, this.duration);
+    this.setTitle();
     this.buildPages();
   }
 
@@ -491,9 +694,13 @@ export class AppWindow {
   }
 
   private waiting(v: LaneView): HTMLElement[] {
-    const needs = v.plan.items.some((i) => i.type === "waveform" || i.type === "spectrogram");
+    const spectrogram = v.plan.items.some((i) => i.type === "spectrogram");
+    const needs = spectrogram || v.plan.items.some((i) => i.type === "waveform");
     if (!needs) return [];
-    const w = el("div", "waiting", "no audio");
+    // data.md, section 2; the waveform and the spectrogram are drawn from W5
+    const text = this.audioPending ? "decoding the audio…" : this.audio ? (spectrogram ? "computing the spectrogram…" : "") : this.audioError || "no audio";
+    if (!text) return [];
+    const w = el("div", "waiting", text);
     w.style.top = `${v.box.plotTop}px`;
     return [w];
   }
@@ -502,29 +709,34 @@ export class AppWindow {
 
   /** The parts that follow the state but not the playhead. */
   private updateParts(): void {
+    const track = this.model !== null || this.audio !== null;
     this.transport.update({
-      canPlay: false,
-      playing: false,
-      position: this.model ? clockText(this.playhead) : "",
+      canPlay: this.audio !== null,
+      playing: this.engine?.playing ?? false,
+      position: track ? clockText(this.playhead) : "",
       bar: this.metre?.text(this.playhead) ?? "",
       tempo: this.tempoText(),
       normalised: this.settings.normalised,
       grid: this.settings.grid,
       follow: this.settings.follow,
       volume: this.settings.volume,
-      output: this.model ? "no audio" : "",
+      output: this.audio ? this.outputText : this.audioPending ? "decoding the audio…" : this.model ? "no audio" : "",
     });
     this.header.update(this.page, this.model, this.state.heights, this.settings.notesOverSpectrogram);
-    const problems: string[] = [];
-    if (this.xasError) problems.push(this.xasError);
-    for (const c of this.checks) if (!c.ok) problems.push(c.message);
-    this.banner.update(problems);
+    this.banner.update(this.problems());
     if (this.page?.summary) {
       this.summary.update({
         model: this.model,
         xasError: this.xasError,
         checks: this.checks,
-        audio: { present: false, error: "", pending: false, fileName: "", duration: 0, rate: 0 },
+        audio: {
+          present: this.audio !== null,
+          error: this.audioError,
+          pending: this.audioPending,
+          fileName: this.audioFile?.name ?? "",
+          duration: this.audio ? this.audio.buffer.length / this.audio.rate : 0,
+          rate: this.audio?.rate ?? 0,
+        },
       });
     }
     if (this.page?.tree) this.tree.update(this.model, this.state.ticked);
@@ -533,9 +745,23 @@ export class AppWindow {
     this.invalidate();
   }
 
+  /** The lines of the banner (window.md, section 5), in order. */
+  private problems(): string[] {
+    const problems: string[] = [];
+    if (this.xasError) problems.push(this.xasError);
+    if (this.audioError) problems.push(this.audioError);
+    if (this.note) problems.push(this.note);
+    for (const c of this.checks) if (!c.ok) problems.push(c.message);
+    return problems;
+  }
+
   private tempoText(): string {
     const tempo = this.metre?.tempo(this.playhead);
     return tempo === null || tempo === undefined ? "" : `${fixed(tempo, 1)} /min`;
+  }
+
+  private positionText(): string {
+    return this.model || this.audio ? clockText(this.playhead) : "";
   }
 
   /** The panels and the position, at their rates. */
@@ -543,11 +769,10 @@ export class AppWindow {
     const m = this.model;
     let later = false;
     if (this.panelsDirty || now - this.nowAt >= NOW_PERIOD) {
-      if (now - this.nowAt >= NOW_PERIOD || this.panelsDirty) {
-        this.side.now.set(m ? nowRows(m, this.playhead) : []);
-        this.nowAt = now;
-      }
-    }
+      this.side.now.set(m ? nowRows(m, this.playhead) : []);
+      if (!this.panelsDirty) this.transport.position3(this.positionText(), this.metre?.text(this.playhead) ?? "", this.tempoText());
+      this.nowAt = now;
+    } else if (this.engine?.playing) later = true;
     if (now - this.cursorAt >= CURSOR_PERIOD) {
       const rows = [cursorTime(this.cursorT)];
       if (m && this.page && this.cursorT !== null) rows.push(...cursorRows(m, this.page.lanes, this.cursorT));
@@ -556,7 +781,7 @@ export class AppWindow {
     } else later = true;
     if (this.panelsDirty) {
       this.side.selection.set(m && this.selection ? selectionRows(m, this.selection.signal, this.selection.place) : []);
-      this.transport.position3(m ? clockText(this.playhead) : "", this.metre?.text(this.playhead) ?? "", this.tempoText());
+      this.transport.position3(this.positionText(), this.metre?.text(this.playhead) ?? "", this.tempoText());
       this.panelsDirty = false;
     }
     return later;
@@ -573,7 +798,12 @@ export class AppWindow {
   private draw(now: number): void {
     this.pending = false;
     if (this.lost) return;
-    let again = this.updatePanels(now);
+    const playing = this.engine?.playing === true && this.ctx !== null;
+    if (playing) {
+      this.playhead = this.engine!.playhead(heardTime(this.ctx!), this.settings.latencyMs / 1000) / this.engine!.rate;
+      this.followFrame();
+    }
+    let again = this.updatePanels(now) || playing;
     const scroll = this.lanesEl.scrollTop;
     const slots = this.slots;
     slots.length = 0;
@@ -596,7 +826,7 @@ export class AppWindow {
       t0: this.range.t0,
       t1: this.range.t1,
       scale: this.scale,
-      ruler: this.model ? this.rulerBox : null,
+      ruler: this.model || this.audio ? this.rulerBox : null,
       lanes: slots,
       clip: this.clip,
       grid: this.settings.grid,
@@ -612,17 +842,78 @@ export class AppWindow {
   // --------------------------------------------------------------- actions
 
   private seek(t: number): void {
-    const d = this.model?.duration ?? 0;
-    this.playhead = Math.min(Math.max(t, 0), d);
+    this.playhead = Math.min(Math.max(t, 0), this.duration);
+    this.engine?.seek(this.playhead * this.engine.rate);
     // a follow mode applies while playing only (window.md, section 6)
     this.panelsDirty = true;
     this.invalidate();
   }
 
-  /** Play or pause: with audio, from W4. */
-  private playPause(): void {}
+  /** A step of a drag of the playhead: a grain while paused, a seek while playing (audio.md, section 4). */
+  private scrub(t: number): void {
+    this.playhead = Math.min(Math.max(t, 0), this.duration);
+    // a drag is a gesture: the output may be opened for the grains
+    const e = this.ensureEngine();
+    if (e) {
+      void this.ctx?.resume();
+      e.scrub(this.playhead * e.rate);
+    }
+    this.panelsDirty = true;
+    this.invalidate();
+  }
 
-  private stop(): void {}
+  /** The engine of the audio on view, and the output it plays on, made on the first gesture that needs sound. */
+  private ensureEngine(): Engine | null {
+    const a = this.audio;
+    if (!a) return null;
+    if (this.engine) return this.engine;
+    if (this.ctx && this.ctxRate !== a.rate) {
+      void this.ctx.close();
+      this.ctx = null;
+    }
+    if (!this.ctx) {
+      const o = openOutput(a.rate);
+      this.ctx = o.ctx;
+      this.ctxRate = a.rate;
+      this.outputText = o.error || o.note;
+      if (this.ctx && this.settings.device) {
+        setDevice(this.ctx, this.settings.device).catch((e: unknown) => this.setOutput(`audio: ${e instanceof Error ? e.message : String(e)}`));
+      }
+    }
+    if (!this.ctx) {
+      this.updateParts();
+      return null;
+    }
+    const e = new Engine(this.ctx, a.buffer);
+    e.setVolume(this.settings.volume);
+    e.seek(Math.round(this.playhead * a.rate));
+    e.onEnd = () => {
+      if (this.engine !== e) return;
+      this.playhead = e.cursor / e.rate;
+      this.updateParts();
+    };
+    this.engine = e;
+    return e;
+  }
+
+  /** Play or pause (audio.md, section 4). */
+  private playPause(): void {
+    const e = this.ensureEngine();
+    if (!e) return;
+    void this.ctx?.resume();
+    if (e.playing) {
+      e.pause();
+      this.playhead = e.cursor / e.rate;
+    } else e.play();
+    this.updateParts();
+  }
+
+  /** Pause, then back to the start. */
+  private stop(): void {
+    this.engine?.pause();
+    this.seek(0);
+    this.updateParts();
+  }
 
   private whole(): void {
     if (this.range.whole()) this.invalidate();
@@ -704,7 +995,7 @@ export class AppWindow {
       this.seek(this.timeAt(e.clientX));
     });
     this.ruler.addEventListener("pointermove", (e) => {
-      if (this.drag?.kind === "scrub" && this.drag.id === e.pointerId) this.seek(this.timeAt(e.clientX));
+      if (this.drag?.kind === "scrub" && this.drag.id === e.pointerId) this.scrub(this.timeAt(e.clientX));
       else this.setHot(this.model !== null && Math.abs(e.clientX - this.playheadX()) <= HOT_PIXELS);
     });
 
@@ -718,7 +1009,7 @@ export class AppWindow {
     this.lanesEl.addEventListener("pointermove", (e) => {
       const d = this.drag;
       if (d && d.id === e.pointerId && d.kind === "scrub") {
-        this.seek(this.timeAt(e.clientX));
+        this.scrub(this.timeAt(e.clientX));
         return;
       }
       if (d && d.id === e.pointerId && d.kind === "pan") {
@@ -862,6 +1153,7 @@ export class AppWindow {
         if (!(target instanceof HTMLInputElement && (target.type === "checkbox" || target.type === "range"))) return;
       }
       if (this.help.el.open && e.key !== "F1") return;
+      if (this.audioDialog.el.open) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const plain = !ctrl && !e.altKey;
       const k = e.key;
@@ -928,13 +1220,32 @@ export class AppWindow {
         return all.sort((a, b) => a - b);
       },
       bars: () => Array.from(this.metre?.bars?.start ?? []),
+      audio: () => ({
+        present: this.audio !== null,
+        pending: this.audioPending,
+        error: this.audioError,
+        rate: this.audio?.rate ?? 0,
+        length: this.audio?.buffer.length ?? 0,
+        channels: this.audio?.buffer.numberOfChannels ?? 0,
+        playing: this.engine?.playing ?? false,
+        offset: this.audio?.alignment?.trusted ? this.audio.alignment.offset : 0,
+        output: this.outputText,
+        engine: this.engine !== null,
+        ms: { ...this.audioMs },
+      }),
+      checks: () => this.checks.map((c) => ({ ...c })),
+      banner: () => this.problems(),
     };
   }
 }
 
-function stemOf(name: string): string {
-  const i = name.lastIndexOf(".");
-  return i > 0 ? name.slice(0, i) : name;
+/** Gives the page a turn without the clamp of setTimeout. */
+function yieldTask(): Promise<void> {
+  return new Promise((resolve) => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => resolve();
+    ch.port2.postMessage(0);
+  });
 }
 
 function safeStorage(): Storage | null {

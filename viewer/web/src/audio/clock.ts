@@ -11,7 +11,9 @@ export interface PlaybackRun {
 /**
  * The tick heard: start tick + (context time - start time - output latency -
  * offset) * rate, never before the start of the run, never past the end.
- * `contextTime` is the context time for now, from getOutputTimestamp.
+ * `contextTime` is the context time for now, from getOutputTimestamp. The
+ * viewer passes an output latency of 0, since that time is already the one
+ * heard (PLAN.md, section 8); `?clock` can compare the two readings.
  */
 export function audibleTick(
   run: PlaybackRun,

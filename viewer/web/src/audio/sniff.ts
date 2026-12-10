@@ -3,7 +3,8 @@
 // samples as the reference decoder returns it. For an MP3, the encoder's delay
 // and padding from its LAME tag. Imports nothing of the browser.
 //
-// M4A is not read yet (W4); its rate comes from the decoder.
+// M4A: the rate and the channels of its first sound track, and its length
+// in seconds (the decoder decides the length in samples, and the checks judge).
 
 export type AudioFormat = "wav" | "aiff" | "flac" | "mp3" | "ogg" | "m4a" | "unknown";
 
@@ -13,6 +14,8 @@ export interface Sniffed {
   channels: number;
   /** Length in samples once decoded gaplessly; null when the header does not say. */
   frames: number | null;
+  /** Length in seconds when only that is known (M4A). */
+  seconds?: number;
   /** MP3 only: samples in whole frames, before delay and padding are removed. */
   mp3?: { frames: number; samplesPerFrame: number; delay: number; padding: number; tag: string };
 }
@@ -29,7 +32,7 @@ export function sniff(bytes: Uint8Array): Sniffed {
   if (head === "FORM" && (ascii(bytes, 8, 4) === "AIFF" || ascii(bytes, 8, 4) === "AIFC")) return sniffAiff(bytes);
   if (head === "fLaC") return sniffFlac(bytes);
   if (head === "OggS") return sniffOgg(bytes);
-  if (ascii(bytes, 4, 4) === "ftyp") return { format: "m4a", sampleRate: 0, channels: 0, frames: null };
+  if (ascii(bytes, 4, 4) === "ftyp") return sniffM4a(bytes);
   const mp3 = sniffMp3(bytes);
   if (mp3) return mp3;
   return { format: "unknown", sampleRate: 0, channels: 0, frames: null };
@@ -201,4 +204,61 @@ function sniffMp3(b: Uint8Array): Sniffed | null {
     return { format: "mp3", sampleRate: rate, channels, frames: null, mp3: { frames: estimate ? estimate / samplesPerFrame : 0, samplesPerFrame, delay: 0, padding: 0, tag: "" } };
   }
   return null;
+}
+
+/** The boxes inside [start, end): type, start of the body, end. */
+function* boxes(b: Uint8Array, start: number, end: number): Generator<[string, number, number]> {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let o = start;
+  while (o + 8 <= end) {
+    let size = v.getUint32(o, false);
+    let body = o + 8;
+    if (size === 1) {
+      size = Number(v.getBigUint64(o + 8, false));
+      body = o + 16;
+    } else if (size === 0) size = end - o;
+    if (size < 8 || o + size > end) return;
+    yield [ascii(b, o + 4, 4), body, o + size];
+    o += size;
+  }
+}
+
+function child(b: Uint8Array, start: number, end: number, type: string): [number, number] | null {
+  for (const [t, s, e] of boxes(b, start, end)) if (t === type) return [s, e];
+  return null;
+}
+
+function sniffM4a(b: Uint8Array): Sniffed {
+  const none: Sniffed = { format: "m4a", sampleRate: 0, channels: 0, frames: null };
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const moov = child(b, 0, b.length, "moov");
+  if (!moov) return none;
+  for (const [type, s, e] of boxes(b, moov[0], moov[1])) {
+    if (type !== "trak") continue;
+    const mdia = child(b, s, e, "mdia");
+    if (!mdia) continue;
+    const hdlr = child(b, mdia[0], mdia[1], "hdlr");
+    if (!hdlr || ascii(b, hdlr[0] + 8, 4) !== "soun") continue;
+    const mdhd = child(b, mdia[0], mdia[1], "mdhd");
+    let seconds: number | undefined;
+    if (mdhd) {
+      const version = b[mdhd[0]];
+      const timescale = v.getUint32(mdhd[0] + (version === 1 ? 20 : 12), false);
+      const duration = version === 1 ? Number(v.getBigUint64(mdhd[0] + 24, false)) : v.getUint32(mdhd[0] + 16, false);
+      if (timescale > 0) seconds = duration / timescale;
+    }
+    const minf = child(b, mdia[0], mdia[1], "minf");
+    const stbl = minf && child(b, minf[0], minf[1], "stbl");
+    const stsd = stbl && child(b, stbl[0], stbl[1], "stsd");
+    if (!stsd) return { ...none, seconds };
+    // a full box: version and flags, the count, then the sample entries
+    for (const [, es] of boxes(b, stsd[0] + 8, stsd[1])) {
+      // 6 reserved, the reference index, 8 reserved, then channels, size, 4 reserved, rate in 16.16
+      const channels = v.getUint16(es + 16, false);
+      const rate = v.getUint32(es + 24, false) >>> 16;
+      return { format: "m4a", sampleRate: rate, channels, frames: null, seconds };
+    }
+    return { ...none, seconds };
+  }
+  return none;
 }

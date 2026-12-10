@@ -674,6 +674,14 @@ with `typescript-eslint`, `@types/node`) are development dependencies,
 pinned in `package.json` and listed in section 9; none of them is in the
 built viewer. All are MIT or Apache 2.0.
 
+Taken with the owner on 2026-12-10, at W4:
+
+| # | Question | Decision |
+| --- | --- | --- |
+| 9 | Ogg Vorbis decoded short (Chromium returns 128 samples too few) | Pad, then check: in every browser, when the decoded length is short of the header's (the last page's granule) by less than 2048 samples, silence is added at the end and the length check is made after |
+| 10 | The playhead formula | `getOutputTimestamp().contextTime` is the time heard, as the Web Audio standard defines it: `outputLatency` is not taken off again. The other reading stays on `?clock` (a box). P14, by eye and ear, is owed by the owner |
+| 11 | C10 in the browsers | The browsers' MP3 decoders clip at full scale (Firefox's also rounds to 16 bits); the reference keeps the peaks of `drums.mp3` above it. `match` is checked to 0.04 for such a decoder, 0.01 otherwise; the rest of C10 is unchanged. A spec change (section 10) |
+
 **Open, for the owner:** whether the viewer is put on a public address
 (GitHub Pages would do: it is a static folder), and whether it should
 install as an application of the system, which would let a `.xas` file
@@ -882,6 +890,37 @@ square that lights when it crosses one; it needs a person, by eye and
 ear, on a wired output. It also lets the person compare the formula
 with and without `outputLatency` (section 10).
 
+**W4, the audio of a track**, from the files handed over to playable:
+read, decoded and hashed, the alignment check, the buffer built
+(`TIMES=1 npx playwright test playback -g "real tracks"`, headless,
+2026-12-10). P9 allows 2 s, with the waveform (W5):
+
+| | Chromium: decode | alignment | playable | Firefox: decode | alignment | playable |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Jonquilla, 4.1 min, MP3 | 523 ms | 372 ms | 1329 ms | 995 ms | 380 ms | 1452 ms |
+| Anubis, 3.0 min, MP3 | 398 ms | 310 ms | 1038 ms | 651 ms | 296 ms | 998 ms |
+
+The alignment check uses at most 2000 frames whatever the length, so
+its time is nearly the same for every track; it runs on the main
+thread in slices of 8 ms. Every check passes on both tracks in both
+browsers, the offset found 0.
+
+**W4, C10 in the browsers**: `match` of `drums.mp3` against
+`track.expected.json`:
+
+| Offset | Reference | Chromium | Firefox |
+| ---: | ---: | ---: | ---: |
+| 0 | 1.000 | 0.983 | 0.969 |
+| ±1 | 0.997 | 0.980 | 0.966 |
+| 64 | 0.880 | 0.866 | 0.854 |
+| 512 | 0.515 | 0.514 | 0.512 |
+| 1105 (shifted, found) | 1.000 | 0.983 | 0.969 |
+
+The 18 frames that fail at 0 in Chromium are those whose stored peak is
+above 0 dB (up to +1.54): the decoder returns at most 1.0. Firefox
+fails 15 more, quiet frames near -60 dB, which it rounds to 16 bits
+(decision 11).
+
 ## 10. State
 
 | Milestone | State | Notes |
@@ -890,7 +929,7 @@ with and without `outputLatency` (section 10).
 | W1 Reader and model | Done 2026-12-10 | C1 to C6, C11, C12 pass in `npm test`. See *W1* below |
 | W2 Drawing a file | Done 2026-12-10 | Every page of the conformance file, `drums`, Jonquilla and Anubis draws in Chromium and Firefox without an error. See *W2* below |
 | W3 The window | Done 2026-12-10 | Every row of window.md, sections 7 and 8, that needs no audio, files dropped or export is checked in `test/browser/window.spec.ts`, in Chromium and Firefox. See *W3* below |
-| W4 Audio | Not started | |
+| W4 Audio | Done 2026-12-10 | C9, C10 (with decision 11) and C13 pass in Chromium and Firefox. P14 and P6 are owed by ear. See *W4* below |
 | W5 Waveform and spectrogram | Not started | |
 | W6 Files | Not started | |
 | W7 Export | Not started | Needs `fixtures/export/` for C15 |
@@ -921,11 +960,13 @@ with and without `outputLatency` (section 10).
   samples missing after an offset. It changes nothing of the
   specification if the length check is read as "the length of the
   audio", but is for the owner to accept, since the check is then made
-  after a correction.
+  after a correction. *Accepted at W4* (section 8, decision 9).
 - *The playhead formula* (W4): the plan subtracts `outputLatency` from
   the time of `getOutputTimestamp()`, whose `contextTime` the Web
   Audio standard defines as the time being heard already. One of the
   two counts the latency twice. `?clock` shows both; P14 decides.
+  *Decided at W4* (section 8, decision 10): not taken off; P14 is still
+  owed.
 - *Handing the audio over* (W4): pieces of 2^20 samples took up to
   12.9 ms on the main thread once (6.8 ms cold, usually under 5). Use
   pieces of 2^18.
@@ -1039,11 +1080,11 @@ Tests: `test/unit/window.test.ts`, `test/browser/window.spec.ts`.
 | --- | --- |
 | Wheel, horizontal scroll, drag in a lane | `window.spec.ts`, first test (zoom about the pointer to 0.75, pan by the width dragged) |
 | Click in the ruler or the navigator | Second test |
-| Drag the playhead | Second test, paused; while playing is W4 |
+| Drag the playhead | Second test, paused; grains and the seek while playing in C13 (`audio.spec.ts`) |
 | Click in a lane, move over a lane | Third test (Selection, Cursor) |
 | The frame of the navigator and its edges | Fourth test |
 | Drop files | W6 |
-| Space; the volume; latency offset; output device | W4: they need the audio. The volume is kept as a setting already |
+| Space; the volume; latency offset; output device | `playback.spec.ts` (W4): Space, Stop, the volume and the latency offset as settings, follow while playing. The device is chosen in the browser by a person: not tested |
 | Home, Left, Right (records of the lane, else bar lines), N, B, F, Ctrl+0, Ctrl+=, Ctrl+- | Fifth test |
 | F5, Ctrl+O, F1 | Sixth test. F5 reads the same `File` again; watching is W6 |
 | Ctrl+E, Ctrl+Shift+E | W7: the menu has them, disabled |
@@ -1059,6 +1100,57 @@ Tests: `test/unit/window.test.ts`, `test/browser/window.spec.ts`.
 - *Not judged by eye yet*: the lanes scrolled vertically against their
   captions (section 4.3) and the menus' look.
 
+**W4, what was built.** `src/audio/`: `sniff.ts` reads M4A too (the
+rate and the channels of its sound track, its length in seconds);
+`decode.ts` (the length limit, the browser's decoder at the file's
+rate, the MP3 delay taken off when the frames came back whole, Ogg
+padded, the part analysed, the hash, the buffer in which sample n is
+tick n); `align.ts` (the alignment check, pure, in slices: the
+sliding maximum computed once per frame over every offset by two
+passes, magnitudes compared, not decibels); `engine.ts` (nodes only:
+a source per run under a gain that fades, crossfades on a seek, grains
+under a Hann curve, one gain for the volume, the end from `onended`;
+its context and its clock are parameters); `output.ts` (the context at
+the file's rate, or the browser's with the note of audio.md, section 6;
+the time heard; the device by `setSinkId` where the browser has it,
+from the browser's own chooser where it has one; Chrome names its
+outputs only to a page allowed a microphone, so its list may hold the
+default alone).
+`src/host/files.ts`: "beside" among the files handed over, and
+`source.file` read from the descriptor alone. The window: one or two
+files opened and paired, a file completing the track on view, the
+audio decoded after the XAS file is read (the part and the length limit
+come from it), the checks in their order, the banner with the audio's
+error and the pairing note, Play, Pause, Stop, scrubbing, follow while
+playing, the volume, the dialog of the output device and the latency
+offset (*Playback* menu). Tests: `test/unit/audio.test.ts`,
+`test/browser/audio.spec.ts` (C9, C10, C13, through
+`src/bench/audioprobes.ts` on `?probe`), `test/browser/playback.spec.ts`
+(the window).
+
+**W4, what the next milestones should know:**
+
+- *The audio held* is one `AudioBuffer` (two channels, or one for a
+  mono file, which the output plays on both); the decoded channels are
+  let go once it is built. The browser's own buffer is used as it is
+  when nothing had to change (no offset, the whole file, two channels
+  or fewer). W5 takes the mono signal from it, in pieces of 2^18.
+- *The waiting text* of a waveform lane is empty once the audio is
+  decoded and of a spectrogram lane `computing the spectrogram…`: W5
+  draws them.
+- *The output* is made on the first gesture that needs sound (Space,
+  the play button, a drag of the playhead), at the rate of the file. A
+  new track at another rate makes a new context.
+- *Drop-outs* (audio.md, section 6): no browser reports them to the
+  page in a form the transport can show; nothing is shown. P6 is by
+  ear.
+- *The alignment check* runs on the main thread (about 0.3 s, sliced).
+  W8 may move it to the derive worker with the levels, which will have
+  the samples already.
+- *Not judged by ear yet*: P14 (`?clock`, and a real track) and P6
+  (playing while pages are drawn, while a file is reloaded). Both are
+  the owner's.
+
 **Spec changes** since this plan was written:
 
 - 2026-12-10: [export.md](../spec/export.md) added at the owner's
@@ -1069,6 +1161,10 @@ Tests: `test/unit/window.test.ts`, `test/browser/window.spec.ts`.
   the *payload* sizes (without the 48-byte chunk header and padding),
   and the two differ at one decimal. The specification now says
   payload; the Rust plan has the line.
+- 2026-12-10 (W4): [conformance.md](../spec/conformance.md), C10:
+  `match` is checked to 0.04 where the MP3 decoder clips at full
+  scale, as the browsers' do; 0.01 otherwise (section 8, decision 11;
+  section 9). The Rust plan has the line.
 
 **Spec changes** made by the Rust version that this one must follow:
 

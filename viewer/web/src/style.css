@@ -98,4 +98,13 @@ canvas.gl { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-ind
 .viewer .help h3 { font-size: 12px; margin: 12px 0 4px; }
 .viewer .help .version { color: var(--secondary); }
 .viewer .help .close { margin-top: 8px; background: var(--axis); border: 0; padding: 4px 12px; cursor: pointer; }
+.viewer .audio-dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--axis); max-width: 520px; }
+.viewer .audio-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+.viewer .audio-dialog h2 { font-size: 14px; margin: 0 0 8px; }
+.viewer .audio-dialog .version { color: var(--secondary); }
+.viewer .audio-dialog .audio-row { display: flex; gap: 8px; align-items: center; }
+.viewer .audio-dialog .audio-label { min-width: 150px; }
+.viewer .audio-dialog select, .viewer .audio-dialog input { background: var(--plane); color: var(--ink); border: 1px solid var(--axis); }
+.viewer .audio-dialog .latency { width: 6em; }
+.viewer .audio-dialog button { background: var(--axis); color: var(--ink); border: 0; padding: 4px 12px; cursor: pointer; }
 .viewer [hidden] { display: none !important; }

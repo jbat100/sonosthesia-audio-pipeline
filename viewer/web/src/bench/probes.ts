@@ -7,9 +7,12 @@
 //   the audio decoded and hashed, the waveform levels, the spectrogram.
 // - transform: the spectrogram of noise of a given length, in workers.
 //
+// W4's conformance tests of the audio (C9, C10, C13) are in audioprobes.ts.
+//
 // Files are fetched from URLs that the test routes to the disk.
 
 import { sniff, type Sniffed } from "../audio/sniff";
+import { probeC10, probeC13, probeC9 } from "./audioprobes";
 import type { LoadReply, LoadRequest } from "../workers/load.worker";
 import type { DeriveReply, DeriveRequest } from "../workers/derive.worker";
 import { startTransform } from "../workers/pool";
@@ -285,6 +288,9 @@ export async function probeTransform(minutes: number, rate = 48000): Promise<{ m
 export function installProbes(): void {
   (window as unknown as { __probe: unknown }).__probe = {
     decode: probeDecode,
+    c9: probeC9,
+    c10: probeC10,
+    c13: probeC13,
     load: probeLoad,
     transform: probeTransform,
     heapUsed: () => (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null,

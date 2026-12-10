@@ -254,7 +254,8 @@ test.describe("the other parts of window.md, section 1", () => {
     await expect(page.locator(".transport .position")).toHaveText("00:00.000");
     await expect(page.locator(".transport .tempo")).toContainText("/min");
     await expect(page.locator(".side .now")).toContainText("section");
-    await expect(page.locator(".banner")).toBeHidden();
+    // the banner: the note of the pairing, the audio not being beside (W4)
+    await expect(page.locator(".banner")).toHaveText(/^⚠ The audio \S+ is not beside the XAS file\. Open it to hear the track and see its waveform\.$/);
     // the summary: four tabs; the checksums are checked, the audio is not loaded
     await page.locator(".summary .tab", { hasText: "Checks" }).click();
     await expect(page.locator(".summary .checks")).toContainText("checksums");
