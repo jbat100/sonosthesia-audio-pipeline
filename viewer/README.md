@@ -9,7 +9,7 @@ bar line, a chord or a kick sits where the music puts it.
 | --- | --- | --- |
 | [spec/](spec/) | The specification: what a viewer does, without reference to a language or a toolkit | Version 1, 2026-12-10 |
 | [python/](python/) | The Qt viewer (PySide6, pyqtgraph), package `sonosthesia_audio_viewer` | Built, 0.1.0. It needs the pipeline's Python package and is slow to move |
-| [web/](web/) | A viewer for the browser (TypeScript, WebGL2) | Planned: [web/PLAN.md](web/PLAN.md) |
+| [web/](web/) | A viewer for the browser (TypeScript, WebGL2) | Built: [web/README.md](web/README.md), and [web/PLAN.md](web/PLAN.md) for what was measured. Not yet on a public host |
 | [rust/](rust/) | A native viewer (Rust, egui and wgpu) | Planned: [rust/PLAN.md](rust/PLAN.md) |
 
 The web and Rust viewers are written from the specification and tested

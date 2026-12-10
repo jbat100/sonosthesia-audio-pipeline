@@ -12,7 +12,7 @@ toolchain, around one file format.
 | --- | --- | --- | --- |
 | [pipeline/](pipeline/README.md) | The analysis, and the reference writer and reader of XAS. Command `sonosthesia-audio` | Python | Version 3 in development on `dev`; 2.2 on PyPI from `release/2.2` |
 | [viewer/python/](viewer/python/README.md) | The viewer as first built, with Qt. Command `sonosthesia-audio-view` | Python | Built, 0.1.0. Slow to move on a real track |
-| [viewer/web/](viewer/web/README.md) | A viewer in the browser | TypeScript | Planned |
+| [viewer/web/](viewer/web/README.md) | A viewer in the browser, nothing to install | TypeScript | Built; not yet on a public host |
 | [viewer/rust/](viewer/rust/README.md) | A viewer as a native program | Rust | Planned |
 | [viewer/spec/](viewer/spec/README.md) | What a viewer does, without reference to a language or a toolkit | None | Version 1 |
 | [schemas/](schemas/xas2.md) | The XAS format and the reader operations | None | Version 2; version 1 is the released format |
@@ -22,13 +22,14 @@ toolchain, around one file format.
 ## Start here
 
 - **To analyse a track**: [pipeline/README.md](pipeline/README.md).
-- **To look at a file**: [docs/Viewer.md](docs/Viewer.md), the Qt viewer.
+- **To look at a file**: [viewer/web/README.md](viewer/web/README.md),
+  in a browser, or [docs/Viewer.md](docs/Viewer.md), the Qt viewer.
 - **To read a file in another language**:
   [schemas/xas2.md](schemas/xas2.md), and the conformance fixture in
   [fixtures/xas2/](fixtures/README.md).
-- **To build the web or the Rust viewer**: the plan in its folder
-  ([web](viewer/web/PLAN.md), [Rust](viewer/rust/PLAN.md)), which starts
-  from [the specification](viewer/spec/README.md).
+- **To build the Rust viewer**, or to change the web one: the plan in
+  its folder ([Rust](viewer/rust/PLAN.md), [web](viewer/web/PLAN.md)),
+  which starts from [the specification](viewer/spec/README.md).
 - **To change anything**: [AGENTS.md](AGENTS.md) first.
 
 ## The Python side

@@ -7,9 +7,9 @@ of static files.
 
 | | |
 | --- | --- |
-| State | Planned on 2026-12-10. W0 done the same day: the project is set up and the measurements are in section 9. W1 done: the reader and the model, with no screen. W2 done: a file's pages drawn, without audio. W3 done: the window, but what needs the audio |
+| State | Planned on 2026-12-10; W0 to W9 done by 2026-12-11 (section 10). Owed: C15 (waits for `fixtures/export/`), the page-by-page comparison with the Qt viewer, and P6 and P14 by ear |
 | Written for | The agents and engineers who build it, starting from this document and the repository alone |
-| Next step | Milestone W4 |
+| Next step | What the owner settles of what is owed (section 10, *W9*); putting it on a public host when the owner asks |
 
 ## 1. How to use this plan
 
@@ -1070,7 +1070,7 @@ engine. Times in ms; the worst page of each mode.
 | W6 Files | Done 2026-12-10 | Opening, dropping, folders granted and remembered, pairing among what was handed over, watching and reload, in `test/browser/files.spec.ts` in Chromium and Firefox; P12 met (section 9). The loop with `bake` itself is owed by hand: there is no Python on this machine. See *W6* below |
 | W7 Export | Done 2026-12-10, C15 owed | The writer is tested against our own reader (conformance.md, section 3) in `npm test`; the panel, saving, the selection file and *Export again* in `test/browser/export.spec.ts` in Chromium and Firefox; P15 met. C15 waits for `fixtures/export/` (Phase 3, M2); opening a subset in the Qt viewer and the Unity reader is the owner's. See *W7* below |
 | W8 Performance | Done 2026-12-10, P13 in part | C14: the bench mode of the window runs on the reference track, its long version and the Baked page of the conformance file, in `npm run bench`; P1 to P5, P7 to P11 and P15 met (section 9); P13 met with the track loaded, missed by the browser's graphics process once every page has been drawn. P6 and P14 owed by ear. See *W8* below |
-| W9 Finish | Not started | |
+| W9 Finish | Done 2026-12-11, the comparison owed | The static build runs from a folder of a host that is not its root, in Chromium and Firefox (`test/browser/build.spec.ts`). README.md is written for a user; docs/Viewer.md, the READMEs of the repository, of `viewer/` and of the specification say it is built. The page-by-page comparison with the Qt viewer on two real tracks is owed: no Python on this machine. Not published. See *W9* below |
 
 **W0, the answers** (the numbers are in section 9):
 
@@ -1457,6 +1457,30 @@ empty window and the memory by type of process.
   process's memory is not known.
 - *Owed by hand*: P6 and P14 by ear; the bench again on another day to
   see the 1 s pauses gone.
+
+**W9, what was done.** `vite.config.ts` had `base: "./"` from W0;
+`test/browser/build.spec.ts` now serves `dist/` under
+`/some/deep/folder/` of a host and opens a file, so that the page, its
+styles and its three kinds of worker are found by relative paths. The
+page names an empty icon, so a host is not asked for `/favicon.ico`.
+The viewer does not run from `file://` (modules and workers); its
+README says so.
+
+**W9, what is owed, for the owner:**
+
+- *The page-by-page comparison with the Qt viewer on two real tracks*
+  (W9's first item): there is no Python on the machine this was built
+  on, so the Qt viewer could not be run. W2 compared with its code, and
+  `SHOTS=<folder> npx playwright test viewer` saves every page of the
+  test files and the real tracks for that comparison. The differences
+  known are listed below (*Differences from the Qt viewer*).
+- *C15*, when `fixtures/export/` exists; a subset opened in the Qt
+  viewer and the Unity reader (W7).
+- *P6 and P14 by ear*, on `?clock` and a click track; the bake loop
+  by hand (W6); folder drops and the pickers by hand.
+- *The version* stays 0.0.0 in `package.json` (shown by F1 and written
+  in `subset.tool`) until the owner gives it one.
+- *A public host* is publishing, for the owner to ask for.
 
 **Spec changes** since this plan was written:
 

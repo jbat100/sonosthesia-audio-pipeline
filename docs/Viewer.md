@@ -8,8 +8,9 @@ measurements, is [Phase2.md](Phase2.md).
 
 This is the Qt viewer, in `viewer/python/`. What any viewer of XAS
 files does is specified, without reference to Python or Qt, in
-[viewer/spec/](../viewer/spec/README.md); a web version and a Rust
-version are planned from that specification
+[viewer/spec/](../viewer/spec/README.md). A web version, written from
+that specification, is built in `viewer/web/`
+([its README](../viewer/web/README.md)); a Rust version is planned
 ([viewer/](../viewer/README.md)).
 
 ## Contents

@@ -36,7 +36,7 @@ file can hold are in [docs/Signals.md](../../docs/Signals.md).
 | Folder | What | State |
 | --- | --- | --- |
 | [viewer/python/](../python/) | PySide6 and pyqtgraph. The viewer this specification was written from, and the reference for the fixtures | Built, 0.1.0. Too slow to move: see [performance.md](performance.md) |
-| [viewer/web/](../web/) | TypeScript, WebGL2 | Planned: [PLAN.md](../web/PLAN.md) |
+| [viewer/web/](../web/) | TypeScript, WebGL2 | Built, W0 to W9 of [PLAN.md](../web/PLAN.md). C15 waits for `fixtures/export/`; P13 is met with a track loaded, not once every page has been drawn (PLAN.md, section 9) |
 | [viewer/rust/](../rust/) | Rust, egui and wgpu | Planned: [PLAN.md](../rust/PLAN.md) |
 
 ## Words
