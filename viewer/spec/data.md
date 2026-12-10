@@ -334,7 +334,8 @@ with audio, `Audio`, `Duration` and `Sample rate`.
 `v<version>`, licence, model.
 
 **Streams.** A row per stream: name; kind (`continuous`, `point` or
-`segment`); content; size (the stored sizes of its chunks, in KiB with
+`segment`); content; size (the payload sizes of its chunks, without
+their headers and padding, in KiB with
 one decimal); source. The content is `<n> component(s), a frame every
 <periodTicks> ticks (<period in ms, one decimal> ms)` for a continuous
 stream, and `<count> events` or `<count> segments`, then `, channels

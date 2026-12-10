@@ -7,9 +7,9 @@ of static files.
 
 | | |
 | --- | --- |
-| State | Planned on 2026-12-10. W0 done the same day: the project is set up and the measurements are in section 9. Nothing of the viewer itself is built |
+| State | Planned on 2026-12-10. W0 done the same day: the project is set up and the measurements are in section 9. W1 done: the reader and the model, with no screen |
 | Written for | The agents and engineers who build it, starting from this document and the repository alone |
-| Next step | The owner reads section 9 and says whether to go on (W0, *Done when*); then milestone W1 |
+| Next step | Milestone W2 |
 
 ## 1. How to use this plan
 
@@ -829,8 +829,8 @@ with and without `outputLatency` (section 10).
 
 | Milestone | State | Notes |
 | --- | --- | --- |
-| W0 Measure | Done 2026-12-10; waiting for the owner | Every question has an answer, below and in section 9. Not committed |
-| W1 Reader and model | Not started | |
+| W0 Measure | Done 2026-12-10 | Every question has an answer, below and in section 9. Committed as 18e601f |
+| W1 Reader and model | Done 2026-12-10 | C1 to C6, C11, C12 pass in `npm test`. See *W1* below |
 | W2 Drawing a file | Not started | |
 | W3 The window | Not started | |
 | W4 Audio | Not started | |
@@ -888,10 +888,50 @@ and tests: unit (CRC, reader on both fixtures, sniffing of every
 fixture, C8, the playhead arithmetic of C13) and browser (decoding,
 a smoke test of the bench page in Chromium and Firefox).
 
+**W1, what was built.** `src/xas/`: the reader refuses as before and
+now keeps the descriptor's text; `pyjson.ts` reads JSON as Python
+writes it (NaN and Infinity, which `JSON.parse` refuses; a key named
+`__proto__` stays a key); `ops.ts` is the basic level of
+[schemas/xas2.md](../../schemas/xas2.md), section 6, in seconds with
+the reference reader's arithmetic (records kept sorted by start, a
+channel filter cached per stream). `src/model/`: `signals.ts` (signals,
+stems, tuning), `pages.ts` (the table of `viewer/spec/pages.json`,
+imported at build time, resolved; marker rows; lane kinds; Baked and
+All), `time.ts` (musical time, the Now panel), `panels.ts` (Cursor and
+Selection), `summary.ts` (the four tabs and the checks but alignment),
+`pairing.ts` and `reload.ts` (pure, the host and the clock passed in),
+`pyfmt.ts` (see below). Tests: one file per subject in `test/unit/`,
+each named after its conformance test.
+
+**W1, what the next milestones should know:**
+
+- *Text as Python writes it.* The panels and the summary must read as
+  the Qt viewer's, and the fixtures compare them as text. `pyfmt.ts`
+  rounds as Python does (half to even, on the exact value of the
+  double, through BigInt: `toFixed` breaks ties upwards) and writes
+  `repr`, `str`, `:g` and `json.dumps`. The descriptor is read twice:
+  once as plain values, once keeping whether a number had a point
+  (`240.0` against `240`) and the order of keys, for the text.
+- *Pairing* takes a `Lookup` from the host: `beside(file, name)` (in
+  the browser: among what was handed over) and `sourceFile(xas)`. A
+  note names `source.file` as the descriptor writes it, folders
+  included.
+- *Reload* takes the stamp (time of modification and size) from the
+  host and a clock; W6 calls `changed()` once a second and `poll()`
+  while pending. `kept()` says what each kind of reload keeps.
+- *Not in W1:* the alignment check (W4) and the summary of a file
+  without XAS needs the audio's name, duration and rate (W4).
+
 **Spec changes** since this plan was written:
 
 - 2026-12-10: [export.md](../spec/export.md) added at the owner's
   request, with C15 and P15. Covered by section 4.9 and milestone W7.
+- 2026-12-10 (W1): [data.md](../spec/data.md), section 10, said the
+  size of a stream on the Streams tab is the sum of the *stored* sizes
+  of its chunks. The Qt viewer and `fixtures/viewer/summary.json` sum
+  the *payload* sizes (without the 48-byte chunk header and padding),
+  and the two differ at one decimal. The specification now says
+  payload; the Rust plan has the line.
 
 **Spec changes** made by the Rust version that this one must follow:
 

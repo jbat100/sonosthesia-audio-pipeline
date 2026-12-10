@@ -24,8 +24,8 @@ pipeline does not depend on it. It is called the Qt viewer below.
 `viewer/spec/` specifies what a viewer does without reference to a
 language. `viewer/web/` (TypeScript) and `viewer/rust/` (Rust) are two
 viewers planned from it, each with a `PLAN.md`; neither may need
-Python. The web one has its first milestone (W0, measurements) done and
-nothing of the viewer itself; the Rust one is not started.
+Python. The web one has W0 (measurements) and W1 (reader and model)
+done and nothing on screen yet; the Rust one is not started.
 
 ## Branches and state
 

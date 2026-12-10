@@ -3,6 +3,7 @@
 // Imports nothing of the browser, so that it runs in Node and in a worker.
 
 import { crc32c } from "./crc32c";
+import { parseJson } from "./pyjson";
 
 export const HEADER_SIZE = 64;
 export const CHUNK_HEADER_SIZE = 48;
@@ -134,6 +135,8 @@ export type StreamData = ContinuousData | EventData;
 export interface XasFile {
   header: Header;
   descriptor: Descriptor;
+  /** The descriptor as written, for text that shows it as Python does. */
+  descriptorText: string;
   /** Entries of each stream, by stream id, sorted by first tick. */
   index: Map<number, IndexEntry[]>;
   /** Every stream, in the order of the descriptor. */
@@ -212,7 +215,13 @@ export function readXas(bytes: Uint8Array, options: ReadOptions = {}): XasFile {
   if (crc32c(bytes, dStart, dEnd) !== header.descriptorCrc32) {
     throw new XasError("XAS descriptor CRC mismatch");
   }
-  const descriptor = JSON.parse(new TextDecoder().decode(bytes.subarray(dStart, dEnd))) as Descriptor;
+  const descriptorText = new TextDecoder().decode(bytes.subarray(dStart, dEnd));
+  let descriptor: Descriptor;
+  try {
+    descriptor = parseJson(descriptorText) as Descriptor;
+  } catch {
+    throw new XasError("invalid XAS descriptor");
+  }
 
   const io = header.indexOffset;
   if (io + INDEX_HEADER_SIZE > bytes.length) throw new XasError("invalid XAS index");
@@ -263,7 +272,7 @@ export function readXas(bytes: Uint8Array, options: ReadOptions = {}): XasFile {
       ? readContinuous(bytes, v, s, index.get(s.id)!, verify)
       : readEvents(bytes, v, s, index.get(s.id)!, verify),
   );
-  return { header, descriptor, index, streams };
+  return { header, descriptor, descriptorText, index, streams };
 }
 
 /** Checks a chunk header against its index entry, and its payload's checksum
@@ -391,6 +400,22 @@ function readEvents(
         attributes[a][r] = x === x ? x : 0;
       }
     }
+  }
+  let sorted = true;
+  for (let i = 1; i < count && sorted; i++) sorted = start[i - 1] <= start[i];
+  if (!sorted) {
+    // Records are kept sorted by start, the order the operations count in
+    // (a stable sort, as the reference reader's).
+    const order = Array.from({ length: count }, (_, i) => i).sort((a, b) => start[a] - start[b] || a - b);
+    const take = <T extends Float64Array | Uint32Array | Uint16Array | Float32Array>(x: T): T => {
+      const y = x.slice() as T;
+      for (let i = 0; i < count; i++) y[i] = x[order[i]];
+      return y;
+    };
+    return {
+      kind: "event", descriptor: s, count, start: take(start), duration: take(duration),
+      channel: take(channel), label: take(label), attributes: attributes.map(take),
+    };
   }
   return { kind: "event", descriptor: s, count, start, duration, channel, label, attributes };
 }

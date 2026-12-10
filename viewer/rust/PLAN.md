@@ -627,7 +627,10 @@ largest, frames. Against P1 to P5.
 
 **Spec changes** made by the web version that this one must follow:
 
-- None yet.
+- 2026-12-10 (web W1): [data.md](../spec/data.md), section 10: the
+  size of a stream on the Streams tab is the sum of the *payload* sizes
+  of its chunks (`payloadSize` of the index), not the stored sizes.
+  That is what the Qt viewer and `fixtures/viewer/summary.json` do.
 
 **Differences from the Qt viewer** found when comparing, and how each
 was settled:

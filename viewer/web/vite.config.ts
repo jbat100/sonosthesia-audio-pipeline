@@ -5,6 +5,8 @@ export default defineConfig({
   base: "./",
   build: { target: "es2023", sourcemap: true },
   worker: { format: "es" },
+  // The page table is read from viewer/spec at build time.
+  server: { fs: { allow: [".", "../spec"] } },
   test: {
     include: ["test/unit/**/*.test.ts"],
     environment: "node",
