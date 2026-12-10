@@ -16,6 +16,8 @@ const TYPES: Record<string, string> = { json: "application/json", xas: "applicat
 export async function serveFiles(page: Page, roots: Record<string, string>): Promise<void> {
   await page.route("**/__files/**", async (route) => {
     const url = new URL(route.request().url());
+    // the page's own address may name a file in its query (the bench mode)
+    if (!url.pathname.startsWith("/__files/")) return route.fallback();
     const [, , name, ...rest] = decodeURIComponent(url.pathname).split("/");
     const root = roots[name];
     const path = root ? resolve(root, ...rest) : "";

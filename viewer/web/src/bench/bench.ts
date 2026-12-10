@@ -84,7 +84,7 @@ export interface ModeResult {
 
 declare global {
   interface Window {
-    __benchResult?: BenchResult;
+    __benchResult?: BenchResult | import("./window").WindowBenchResult;
     __benchError?: string;
   }
 }

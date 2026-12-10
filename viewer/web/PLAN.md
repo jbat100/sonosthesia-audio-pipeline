@@ -438,7 +438,7 @@ target. Without a handle (a download), it downloads again.
 | --- | --- |
 | `npm test` | Vitest in Node: C1 to C8, C11, C12, C15, the playhead arithmetic of C13, and unit tests |
 | `npm run test:browser` | Playwright, Chromium and Firefox: C9, C10, the rest of C13, a smoke test that every page of the conformance file draws without a WebGL error, and that an empty and a silent track do |
-| `npm run bench -- <audio> [xas]` | C14: Playwright starts Chromium on the bench mode and writes the JSON of [performance.md](../spec/performance.md), section 5 |
+| `npm run bench -- <audio> <xas> --vsync` | C14: Playwright starts Chromium on the bench mode of the window (`?bench&xas=&audio=`, W8) for the pair and for its long version (`&long=45`), and writes the JSON of [performance.md](../spec/performance.md), section 5, with the time to an empty window and the memory. `test/browser/bench.spec.ts` runs the bench mode, shortened, on `drums` |
 | `npm run check` | `tsc --noEmit` and the linter |
 
 - A test names the conformance test it implements: `C5 musical time`.
@@ -969,6 +969,94 @@ P15 (1 s) is met many times over: the source is read again, the
 subset written in the load worker, and saved. The frames drawn meanwhile
 (P15 asks for none over P1) are measured at W8.
 
+**W8, the bench mode of the window** (C14), 2026-12-10, at commit
+bbbe359 with the work of W8 not committed. The owner's laptop as at W0,
+Intel UHD Graphics, window of 1500 by 950 at scale 1 and 2, Chromium
+159 of Playwright, headed, at the display's own rate (`--vsync`):
+`npm run bench -- ES_jonquilla.mp3 ES_jonquilla.xas --vsync`. The
+bench opens the pair in the viewer itself, then on each of the 21
+pages and stems of Jonquilla (12 pages, the per-stem ones for each of
+mix and four stems) plays 5 s with follow off, 5 s in centred follow,
+and zooms about the middle for 3 s; the audio plays through the
+engine. Times in ms; the worst page of each mode.
+
+| Run | Mode | Between frames, median / 95th | Our work, 95th / largest | Graphics processor, 95th / largest | Over 16 ms |
+| --- | --- | --- | --- | --- | ---: |
+| Jonquilla, scale 1 | Play | 7.6 / 8.4 | 0.6 / 1.3 | 1.18 / 2.07 | 6 to 8 in 21 runs of 5 s |
+| | Follow | 7.6 / 8.2 | 0.5 / 1.2 | 0.99 / 2.27 | 8 to 10 |
+| | Zoom | 7.6 / 8.2 | 0.3 / 0.7 | 1.00 / 1.60 | 4 to 6 |
+| Jonquilla, scale 2 | Play | 7.6 / 8.2 | 0.5 / 1.1 | 1.29 / 1.71 | 8 |
+| | Follow | 7.6 / 8.3 | 0.5 / 1.1 | 1.36 / 1.86 | 8 |
+| | Zoom | 7.6 / 8.5 | 0.3 / 0.7 | 1.53 / 1.80 | 3 |
+| Long (Jonquilla × 11, 45.4 min, no audio), scale 1 | Play | 8.0 / 8.2 | 0.5 / 1.0 | 0.90 / 1.42 | 8 |
+| | Follow | 8.0 / 8.2 | 0.5 / 1.1 | 0.90 / 1.46 | 11 |
+| | Zoom | 8.0 / 8.2 | 0.3 / 0.4 | 1.60 / 1.74 | 3 |
+| `conformance.xas`, *Baked* (28 lanes, no audio), scale 1 | Play, follow, zoom | 8.0 / 8.1 | 0.5 / 1.0 | 0.86 / 1.25 | 1, 0, 1 |
+| Its long version (× 66, 45.6 min) | Play, follow, zoom | 8.0 / 8.2 | 0.5 / 1.0 | 1.03 / 1.22 | 0, 1, 0 |
+
+- **P1 to P4 are met by every frame the viewer draws.** Our own work
+  is at most 0.6 ms at the 95th percentile and 1.3 ms at most; the
+  graphics processor at most 1.6 ms at the 95th percentile and 2.3 ms
+  at most, on every page and stem, both tracks, both scales, the
+  Baked page of 28 lanes included (the Qt viewer: about 180 ms a
+  frame there). The time between frames is the display's refresh
+  (7.6 to 8 ms that day; 6.9 ms at W0), so its 95th percentile of 8.1
+  to 8.5 ms is the refresh, not a cost.
+- **Every frame over 16 ms is a pause of 1.0 s** (989 to 1042 ms),
+  about one every 10 to 15 s, in every page and mode alike, with or
+  without audio, on the empty *All* page too. They are not ours: the
+  synthetic page of W0, unchanged since W2 and without them then, had
+  them that day too (3 runs of 5 and 45 min: one in 4 of its follow
+  modes), and a 4 ms timer in the page ran on through such a pause
+  while only `requestAnimationFrame` stopped (the page's thread was
+  free; the browser or the display stopped giving frames). Owed: the
+  same run on another day, or on the display at 60 Hz, to see them
+  gone.
+- **P5** (100 ms): at most 47.6 ms on Jonquilla (Signal, mix, the
+  heat map), 22.9 Harmony, 16.1 Time, the others under 12; the Baked
+  page 12.4. The long track is outside P5's budget (P4 names P1 to
+  P3) and takes up to 421 ms for Signal, 181 for Baked, 148 Harmony,
+  118 Time, 90 Structure, the others under 100: the heat map's bytes
+  and the curves' levels are made on the main thread in proportion to
+  the length (11 times Jonquilla's 38 ms). A cost for a later
+  milestone if 45-minute tracks matter: those could be made in the
+  load worker.
+- **Loading** (P8 to P11), in the window, from the pair handed over,
+  three runs: first page drawn 132 to 166 ms (0.3 s); playable 1104 to
+  1424, with the waveform 1327 to 1632 ms (2 s); the spectrogram 2374
+  to 2733 ms (4 s); the checksums 138 to 171 ms (1 s). All met. The
+  long track (68 MB) shows its first page at 485 ms and verifies in
+  646 ms.
+- **P7** (1 s), from the start of the page to the empty window's first
+  frame: 564 to 593 ms in a fresh browser (three runs), 106 to 154 ms
+  for a later page. The bench's own first page right after the build
+  took 1.2 and 2.2 s once each, the machine still busy; 561 ms on a
+  third run.
+- **P15**: the subset of every signal written in 15 to 20 ms while the
+  audio plays; the frames meanwhile 7.5 to 8.5 ms apart, our work 0.6
+  ms, none over 16 ms.
+- **P13** (400 MB), the private bytes of the browser's processes,
+  collected, against the empty window of the same browser:
+
+  | | Empty window | Track loaded | Every page drawn |
+  | --- | ---: | ---: | ---: |
+  | All processes | 292 MB | 652 MB (+360) | 848 MB (+556) |
+  | The page and its workers | 79 | 301 (+222) | 242 |
+  | The graphics process | 152 | 248 (+96) | 482 (+330) |
+  | The browser and utilities | 61 | 103 | 124 |
+
+  Met once the track is loaded (+360 MB, against +469 at W0: the
+  workers no longer hold the track's length, section 10, W4 and W5),
+  missed once every page has been drawn (+556). The page holds what it
+  should (the audio 95 MB, the streams, a JavaScript heap of 123 MB).
+  The graphics process grows by 330 MB while our uploads for every
+  page come to 25 MB (`Gpu.bytes`) with the waveform and spectrogram
+  textures besides; it settles there (476 to 520 MB over three more
+  rounds of every page, zoomed in and out: no leak). What it keeps
+  is the browser's (ANGLE on Direct3D 11) and was not looked into
+  further. The long track, no audio: 1247 MB in all at the end.
+- **P6, P14** are owed by ear, as before; **P12** is W6's.
+
 ## 10. State
 
 | Milestone | State | Notes |
@@ -981,7 +1069,7 @@ subset written in the load worker, and saved. The frames drawn meanwhile
 | W5 Waveform and spectrogram | Done 2026-12-10 | C7 and C8 pass in `npm test`; P9 and P10 are met on Jonquilla and Anubis in Chromium and Firefox; the notes of Jonquilla's bass sit on their pitch over the spectrogram (by eye). See *W5* below |
 | W6 Files | Done 2026-12-10 | Opening, dropping, folders granted and remembered, pairing among what was handed over, watching and reload, in `test/browser/files.spec.ts` in Chromium and Firefox; P12 met (section 9). The loop with `bake` itself is owed by hand: there is no Python on this machine. See *W6* below |
 | W7 Export | Done 2026-12-10, C15 owed | The writer is tested against our own reader (conformance.md, section 3) in `npm test`; the panel, saving, the selection file and *Export again* in `test/browser/export.spec.ts` in Chromium and Firefox; P15 met. C15 waits for `fixtures/export/` (Phase 3, M2); opening a subset in the Qt viewer and the Unity reader is the owner's. See *W7* below |
-| W8 Performance | Not started | |
+| W8 Performance | Done 2026-12-10, P13 in part | C14: the bench mode of the window runs on the reference track, its long version and the Baked page of the conformance file, in `npm run bench`; P1 to P5, P7 to P11 and P15 met (section 9); P13 met with the track loaded, missed by the browser's graphics process once every page has been drawn. P6 and P14 owed by ear. See *W8* below |
 | W9 Finish | Not started | |
 
 **W0, the answers** (the numbers are in section 9):
@@ -1339,6 +1427,36 @@ the status of section 4.2. Tests: `test/unit/subset.test.ts`,
 - *The total* is `fixed(KiB, 0)` and the share `fixed(%, 1)`.
 - *Opening a subset in the Qt viewer and the Unity reader* is the
   owner's (no Python here; the Unity reader is in another repository).
+
+**W8, what was built.** `src/bench/window.ts`: the bench mode of the
+window, `?bench&xas=<url>[&audio=<url>][&long=<minutes>][&time=][&pause=]`,
+which opens the files in an `AppWindow` through its probe and drives
+it: load times, every page and stem, the three modes, the export, one
+JSON document. The window gives the bench a hook around each frame
+(its own work in ms, and a place to begin and end the timer query of
+the graphics processor), a clock for the playhead where there is no
+audio, and the times of the load (P8 to P11) and of choosing a page
+(P5). `src/bench/tile.ts`: the long track, a real XAS file played
+again end to end, the payloads untouched and every checksum right
+(`test/unit/tile.test.ts`). `scripts/bench.mjs` runs it (`--parts=`
+window, long, synthetic, load, transform), measures the time to an
+empty window and the memory by type of process.
+
+**W8, what the next milestones should know:**
+
+- *The routes of `/__files/`* (the tests' and the bench's) answer only
+  a path that starts with it: the bench's own address names a file in
+  its query, and was answered 404 before.
+- *Frames are not the cost now*; loading a page of a long track is
+  (section 9, P5). If 45-minute tracks matter, the heat map's bytes and
+  the curves' levels move to the load worker.
+- *Memory* is the browser's graphics process once every page has been
+  drawn (section 9). A lane's data could be let go from the graphics
+  processor when its page is left, at the cost of building it again
+  (under 50 ms on the reference track); whether that frees the
+  process's memory is not known.
+- *Owed by hand*: P6 and P14 by ear; the bench again on another day to
+  see the 1 s pauses gone.
 
 **Spec changes** since this plan was written:
 

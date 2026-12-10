@@ -14,7 +14,7 @@ import { LaneGl } from "../gl/lane";
 import { NavigatorGl } from "../gl/navigator";
 import { css } from "../gl/theme";
 import { View } from "../gl/view";
-import { followRange, nextFollow, stepTarget } from "../model/follow";
+import { followRange, nextFollow, stepTarget, type FollowMode } from "../model/follow";
 import { planLane, pick, valueTicks, type LanePlan, type Tick } from "../model/lanes";
 import { buildPages, freshState, pageOnView, type Page, type ViewState } from "../model/pages";
 import { cursorRows, cursorTime, selectionRows } from "../model/panels";
@@ -96,6 +96,40 @@ export interface ViewerProbe {
   /** The export panel: its notes, and the time of the last export from *Export* to the file written, in ms. */
   exportNotes(): string[];
   exportMs(): number;
+  /** The bench mode (performance.md, section 5). */
+  bench: BenchProbe;
+}
+
+/** What the bench mode drives (src/bench/window.ts). */
+export interface BenchProbe {
+  /** Opens files as if dropped, without handles. */
+  openFiles(files: File[]): Promise<void>;
+  /** Times of the last track opened, from opening it, in ms: its first page drawn, playable, waveform, spectrogram, checksums (P8 to P11); 0 until reached. */
+  loadMs(): { page: number; playable: number; waveform: number; spectrogram: number; checksums: number };
+  /** From choosing the last page to its first frame, in ms (P5). */
+  pageMs(): number;
+  /** The stems of the page on view, and the one chosen. */
+  stems(): string[];
+  setStem(stem: string): void;
+  /** Called around every frame while set, and drawing goes on: the frame's own work in ms at the end. */
+  hook(h: FrameHook | null): void;
+  /** The playhead while set and nothing plays: for a track without audio. */
+  clock(c: (() => number) | null): void;
+  /** Plays or pauses the audio; whether it plays. */
+  play(on: boolean): boolean;
+  seek(t: number): void;
+  follow(mode: FollowMode): void;
+  duration(): number;
+  gl(): WebGL2RenderingContext;
+  /** Bytes uploaded to the graphics processor for the lanes of the track, every page shown so far. */
+  gpuBytes(): number;
+  /** Writes the subset of every signal, through the save dialog or a download; resolves when written. */
+  exportAll(): Promise<void>;
+}
+
+export interface FrameHook {
+  begin(): void;
+  end(now: number, work: number): void;
 }
 
 export interface AudioProbe {
@@ -217,6 +251,15 @@ export class AppWindow {
   private ctxRate = 0;
   private outputText = "";
   private audioMs = { decode: 0, align: 0, total: 0, waveform: 0, spectrogram: 0 };
+  /** Times of the last track opened, from `loadStart`, in ms (performance.md, P8 to P11). */
+  private loadMs = { page: 0, playable: 0, waveform: 0, spectrogram: 0, checksums: 0 };
+  private loadStart = 0;
+  /** When a page was chosen, until its first frame (P5); then the time that took. */
+  private pageAsked = 0;
+  private pageMs = 0;
+  /** The bench mode's hook around each frame, and its playhead where nothing plays. */
+  private benchHook: FrameHook | null = null;
+  private benchClock: (() => number) | null = null;
   private audioGl: AudioGl;
   private deriveWorker: Worker | null = null;
   private spectrogramPending = false;
@@ -539,6 +582,8 @@ export class AppWindow {
    */
   private async load(pair: Pair<Source>, how: { xas: boolean; audio: boolean; keep: Kept | null }): Promise<void> {
     const load = ++this.loads;
+    this.loadStart = performance.now();
+    this.loadMs = { page: 0, playable: 0, waveform: 0, spectrogram: 0, checksums: 0 };
     this.stopWatching();
     this.loading = true;
     this.message = "";
@@ -617,6 +662,7 @@ export class AppWindow {
     const verified = await this.ask({ type: "verify", load: request }, []);
     if (request !== this.xasRequest) return;
     this.checksums = checksumsCheck(verified.type === "error" ? verified.message : null);
+    this.loadMs.checksums = performance.now() - this.loadStart;
     this.refreshChecks();
     this.updateParts();
   }
@@ -871,6 +917,7 @@ export class AppWindow {
     this.audio = { file, buffer: playable(decoded, offset), rate: decoded.rate, facts, alignment };
     const now = performance.now();
     this.audioMs = { decode: decoded.decodeMs, align: now - aligning, total: now - started, waveform: 0, spectrogram: 0 };
+    this.loadMs.playable = now - this.loadStart;
     this.audioGl.setBuffer(this.audio.buffer, this.rate);
     this.spectrogramPending = true;
     void this.derive(load, this.audio.buffer, model?.tuning ?? 0, started);
@@ -905,6 +952,7 @@ export class AppWindow {
       if (m.type === "levels") {
         this.audioGl.setWaveform(m.levels);
         this.audioMs.waveform = performance.now() - started;
+        this.loadMs.waveform = performance.now() - this.loadStart;
         this.layout();
       } else run.add(m.g, m.signal);
     };
@@ -929,6 +977,7 @@ export class AppWindow {
     endTransform();
     this.audioGl.setSpectrogram(values, run.grid);
     this.audioMs.spectrogram = performance.now() - started;
+    this.loadMs.spectrogram = performance.now() - this.loadStart;
     this.spectrogramPending = false;
     this.layout();
   }
@@ -1028,6 +1077,7 @@ export class AppWindow {
   }
 
   showPage(name: string): void {
+    this.pageAsked = performance.now();
     this.page = this.pages.length ? pageOnView(this.pages, name) : null;
     if (this.page) this.state.page = this.page.name;
     for (const b of this.pageList.children) b.classList.toggle("current", b.textContent === this.page?.name);
@@ -1231,9 +1281,14 @@ export class AppWindow {
   private draw(now: number): void {
     this.pending = false;
     if (this.lost) return;
+    const began = performance.now();
+    this.benchHook?.begin();
     const playing = this.engine?.playing === true && this.ctx !== null;
     if (playing) {
       this.playhead = this.engine!.playhead(heardTime(this.ctx!), this.settings.latencyMs / 1000) / this.engine!.rate;
+      this.followFrame();
+    } else if (this.benchClock) {
+      this.playhead = Math.min(this.benchClock(), this.duration);
       this.followFrame();
     }
     let again = this.updatePanels(now) || playing;
@@ -1268,7 +1323,17 @@ export class AppWindow {
       navigator: this.model || this.audio ? this.navigator : null,
     });
     this.frames++;
+    if (this.pageAsked) {
+      const t = performance.now();
+      this.pageMs = t - this.pageAsked;
+      this.pageAsked = 0;
+      if (this.model && !this.loadMs.page) this.loadMs.page = t - this.loadStart;
+    }
     if (this.model && this.navGl.pending()) again = true;
+    if (this.benchHook) {
+      this.benchHook.end(now, performance.now() - began);
+      again = true;
+    }
     if (again) this.invalidate();
   }
 
@@ -1686,6 +1751,36 @@ export class AppWindow {
       },
       exportNotes: () => this.exportPanel.noteTexts(),
       exportMs: () => this.exportMs,
+      bench: {
+        openFiles: (files) => this.openSources(files.map((f) => sourceOf(f))),
+        loadMs: () => ({ ...this.loadMs }),
+        pageMs: () => this.pageMs,
+        stems: () => this.page?.stems ?? [],
+        setStem: (stem) => {
+          if (!this.page) return;
+          this.state.stems[this.page.name] = stem;
+          this.buildPages();
+        },
+        hook: (h) => {
+          this.benchHook = h;
+          this.invalidate();
+        },
+        clock: (c) => {
+          this.benchClock = c;
+          this.invalidate();
+        },
+        play: (on) => {
+          const e = this.ensureEngine();
+          if (e && e.playing !== on) this.playPause();
+          return e?.playing ?? false;
+        },
+        seek: (t) => this.seek(t),
+        follow: (mode) => this.change({ follow: mode }),
+        duration: () => this.duration,
+        gl: () => this.gpu.gl,
+        gpuBytes: () => this.gpu.bytes,
+        exportAll: () => this.exportSubset({ musicalTime: true }, false),
+      },
       chooseTrack: async (label) => {
         const t = tracksOf(this.folder?.files ?? []).find((x) => x.label === label);
         if (t) await this.openTrack(t);

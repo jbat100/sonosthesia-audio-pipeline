@@ -1,5 +1,6 @@
 // The bench page draws the synthetic track without a WebGL error.
 import { test, expect } from "@playwright/test";
+import type { BenchResult } from "../../src/bench/bench";
 
 test("bench page draws a synthetic track", async ({ page }) => {
   const errors: string[] = [];
@@ -13,7 +14,7 @@ test("bench page draws a synthetic track", async ({ page }) => {
   await page.waitForFunction(() => window.__benchResult || window.__benchError, null, { timeout: 90_000 });
   const err = await page.evaluate(() => window.__benchError);
   expect(err ?? "").toBe("");
-  const r = await page.evaluate(() => window.__benchResult!);
+  const r = (await page.evaluate(() => window.__benchResult!)) as BenchResult;
   expect(r.modes.play.frames).toBeGreaterThan(10);
   expect(errors).toEqual([]);
 });
