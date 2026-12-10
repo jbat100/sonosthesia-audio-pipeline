@@ -102,7 +102,9 @@ test("pairing: audio alone, its note; then the XAS file completes the track", as
   await open(page, [MP3]);
   await audioReady(page);
   expect(await probe(page, () => window.__viewer!.banner())).toEqual(["No drums.xas beside the audio. Open the XAS file of this track."]);
-  expect(await probe(page, () => window.__viewer!.pages())).toEqual([]);
+  // the page of a track without an XAS file: the waveform and the spectrogram (W5)
+  expect(await probe(page, () => window.__viewer!.pages())).toEqual(["Overview"]);
+  expect(await probe(page, () => window.__viewer!.laneKeys())).toEqual(["Overview/0", "Overview/1"]);
   // the duration is the audio's: Home and End of the range
   expect((await probe(page, () => window.__viewer!.range()))[1]).toBeCloseTo(617400 / 44100, 3);
   await open(page, [XAS]);
@@ -181,7 +183,9 @@ test.describe("real tracks", () => {
       const a = await probe(page, () => window.__viewer!.audio());
       const checks = await probe(page, () => window.__viewer!.checks());
       if (process.env.TIMES) {
-        console.log(`${browserName} ${audio.split(/[\\/]/).pop()}: decode ${Math.round(a.ms.decode)} ms, alignment ${Math.round(a.ms.align)} ms, playable after ${Math.round(a.ms.total)} ms; offset ${a.offset}`);
+        await page.waitForFunction(() => window.__viewer!.audio().spectrogram, null, { timeout: 60_000 });
+        const b = await probe(page, () => window.__viewer!.audio());
+        console.log(`${browserName} ${audio.split(/[\\/]/).pop()}: decode ${Math.round(a.ms.decode)} ms, alignment ${Math.round(a.ms.align)} ms, playable after ${Math.round(a.ms.total)} ms, waveform after ${Math.round(b.ms.waveform)} ms, spectrogram after ${Math.round(b.ms.spectrogram)} ms; offset ${a.offset}`);
         for (const c of checks) console.log(`  ${c.key}: ${c.ok ? "ok" : "FAILED"}: ${c.message}`);
       }
       expect(a.present).toBe(true);
@@ -189,4 +193,36 @@ test.describe("real tracks", () => {
       expect(errors).toEqual([]);
     });
   }
+});
+
+test.describe("W5: the waveform and the spectrogram", () => {
+  test("made from the audio, drawn in the lanes and the navigator, at every zoom", async ({ page }) => {
+    const errors = await start(page);
+    await open(page, [XAS, MP3]);
+    await audioReady(page);
+    await page.waitForFunction(() => window.__viewer!.audio().waveform && window.__viewer!.audio().spectrogram, null, { timeout: 30_000 });
+    // nothing waits any more
+    await expect(page.locator(".waiting")).toHaveCount(0);
+    const frames = () => probe(page, () => window.__viewer!.frames());
+    // most of the track, a second, a few samples per pixel, the narrowest range (under a sample per pixel)
+    for (const [t0, t1] of [[1, 13], [5, 6], [5, 5.05], [5, 5.01]]) {
+      const n = await frames();
+      await page.evaluate(([a, b]) => window.__viewer!.setRange(a, b), [t0, t1]);
+      await page.waitForFunction((k) => window.__viewer!.frames() > k, n);
+      expect(await probe(page, () => window.__viewer!.glError())).toBe(0);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test("the pitch range of a lane without notes follows the spectrogram", async ({ page }) => {
+    await start(page);
+    await open(page, [MP3]);
+    await audioReady(page);
+    await page.waitForFunction(() => window.__viewer!.audio().spectrogram, null, { timeout: 30_000 });
+    // C1 less a sixth of a semitone, to 108 rows of thirds above, plus a sixth
+    const ticks = await page.locator(".axis-tick").allTextContents();
+    expect(ticks).toContain("C1  33");
+    expect(ticks.some((t) => t.startsWith("C9"))).toBe(true);
+    await expect(page.locator(".waiting")).toHaveCount(0);
+  });
 });

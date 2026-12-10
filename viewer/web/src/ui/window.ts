@@ -7,6 +7,7 @@ import { PeakMatcher, SEARCH, alignmentCheck, peaksOf, result, type Alignment } 
 import { AudioError, decodeAudio, playable, type Decoded } from "../audio/decode";
 import { Engine } from "../audio/engine";
 import { heardTime, openOutput, setDevice } from "../audio/output";
+import { AudioGl } from "../gl/audio";
 import { Frame, metreTicks, type LaneSlot } from "../gl/frame";
 import { Gpu } from "../gl/gpu";
 import { LaneGl } from "../gl/lane";
@@ -24,7 +25,9 @@ import { TimeRange, ZOOM_NOTCH } from "../model/range";
 import { XasModel } from "../model/signals";
 import { checksumsCheck, runChecks, type AudioFacts, type Check } from "../model/summary";
 import { Metre, nowRows } from "../model/time";
+import type { DeriveReply, DeriveRequest } from "../workers/derive.worker";
 import type { LoadReply, LoadRequest } from "../workers/load.worker";
+import { endTransform, startTransform } from "../workers/pool";
 import { AudioDialog } from "./audio";
 import { el } from "./dom";
 import { Help } from "./help";
@@ -85,7 +88,9 @@ export interface AudioProbe {
   /** Whether the engine (and the output) has been made: on the first gesture that needs sound. */
   engine: boolean;
   /** Times of the last load of the audio, in ms: decoding, the alignment check, and from the start to playable. */
-  ms: { decode: number; align: number; total: number };
+  ms: { decode: number; align: number; total: number; waveform: number; spectrogram: number };
+  waveform: boolean;
+  spectrogram: boolean;
 }
 
 /** The audio of the track on view. */
@@ -109,6 +114,8 @@ const ATLAS_SLICE = 4;
 const NOW_PERIOD = 100;
 const CURSOR_PERIOD = 1000 / 30;
 const TITLE = "Sonosthesia Audio Viewer";
+/** Samples of a piece handed to the derive worker (PLAN.md, section 10, W0). */
+const PIECE = 1 << 18;
 /** Time the alignment check may take before giving the page a turn, in ms. */
 const ALIGN_SLICE = 8;
 
@@ -159,7 +166,10 @@ export class AppWindow {
   private ctx: AudioContext | null = null;
   private ctxRate = 0;
   private outputText = "";
-  private audioMs = { decode: 0, align: 0, total: 0 };
+  private audioMs = { decode: 0, align: 0, total: 0, waveform: 0, spectrogram: 0 };
+  private audioGl: AudioGl;
+  private deriveWorker: Worker | null = null;
+  private spectrogramPending = false;
   private xasError: string | null = null;
   private metre: Metre | null = null;
   private pages: Page[] = [];
@@ -204,6 +214,8 @@ export class AppWindow {
     this.canvas = el("canvas", "gl");
     parent.append(this.canvas);
     this.gpu = new Gpu(this.canvas, this.scale);
+    this.audioGl = new AudioGl(this.gpu);
+    this.gpu.audio = this.audioGl;
     this.frame = new Frame(this.gpu);
     this.navGl = new NavigatorGl(this.gpu);
     this.navigator.gl = this.navGl;
@@ -477,6 +489,9 @@ export class AppWindow {
     this.engine?.close();
     this.engine = null;
     this.audio = null;
+    this.audioGl.setBuffer(null, 1);
+    endTransform();
+    this.spectrogramPending = false;
     this.audioFile = file;
     this.audioError = "";
     this.audioPending = file !== null;
@@ -511,7 +526,14 @@ export class AppWindow {
     const offset = alignment?.trusted ? alignment.offset : 0;
     this.audio = { file, buffer: playable(decoded, offset), rate: decoded.rate, facts, alignment };
     const now = performance.now();
-    this.audioMs = { decode: decoded.decodeMs, align: now - aligning, total: now - started };
+    this.audioMs = { decode: decoded.decodeMs, align: now - aligning, total: now - started, waveform: 0, spectrogram: 0 };
+    this.audioGl.setBuffer(this.audio.buffer, this.rate);
+    this.spectrogramPending = true;
+    void this.derive(load, this.audio.buffer, model?.tuning ?? 0, started);
+    if (!model) {
+      this.navGl.setDuration(this.duration, this.rate);
+      this.buildPages();
+    }
     this.audioPending = false;
     if (!model) {
       this.range.reset(this.duration || 1);
@@ -521,6 +543,50 @@ export class AppWindow {
     this.refreshChecks();
     this.layout();
     this.updateParts();
+  }
+
+  /**
+   * The waveform levels and the spectrogram (data.md, section 2, steps 2
+   * and 3): the samples handed to the derive worker in pieces, one piece a
+   * task; its groups go on to the transform workers.
+   */
+  private async derive(load: number, buffer: AudioBuffer, tuning: number, started: number): Promise<void> {
+    this.deriveWorker ??= new Worker(new URL("../workers/derive.worker.ts", import.meta.url), { type: "module" });
+    const w = this.deriveWorker;
+    const n = buffer.length;
+    const run = startTransform(load, buffer.sampleRate, n, tuning);
+    w.onmessage = (e: MessageEvent<DeriveReply>) => {
+      const m = e.data;
+      if (m.load !== this.loads || load !== this.loads) return;
+      if (m.type === "levels") {
+        this.audioGl.setWaveform(m.levels);
+        this.audioMs.waveform = performance.now() - started;
+        this.layout();
+      } else run.add(m.g, m.signal);
+    };
+    w.postMessage({ type: "begin", load, samples: n, rate: buffer.sampleRate, tuning } satisfies DeriveRequest);
+    const stereo = buffer.numberOfChannels > 1;
+    for (let at = 0; at < n; at += PIECE) {
+      const k = Math.min(PIECE, n - at);
+      const left = new Float32Array(k);
+      buffer.copyFromChannel(left, 0, at);
+      let right: Float32Array<ArrayBuffer> | null = null;
+      if (stereo) {
+        right = new Float32Array(k);
+        buffer.copyFromChannel(right, 1, at);
+      }
+      w.postMessage({ type: "piece", load, at, left, right } satisfies DeriveRequest, right ? [left.buffer, right.buffer] : [left.buffer]);
+      await yieldTask();
+      if (load !== this.loads) return;
+    }
+    w.postMessage({ type: "end", load } satisfies DeriveRequest);
+    const { values } = await run.result;
+    if (load !== this.loads) return;
+    endTransform();
+    this.audioGl.setSpectrogram(values, run.grid);
+    this.audioMs.spectrogram = performance.now() - started;
+    this.spectrogramPending = false;
+    this.layout();
   }
 
   /** The alignment check (audio.md, section 3), spread over frames of the display. Null when skipped. */
@@ -542,6 +608,11 @@ export class AppWindow {
     if (this.model && this.audio?.alignment) checks.push(alignmentCheck(this.audio.alignment, this.audio.rate));
     if (this.checksums) checks.push(this.checksums);
     this.checks = checks;
+  }
+
+  /** Ticks per second of the view: the XAS file's rate, else the audio's. */
+  private get rate(): number {
+    return this.model?.rate ?? this.audio?.rate ?? 1;
   }
 
   /** The duration of the track: the XAS file's, else the audio's (data.md, section 2). */
@@ -568,6 +639,8 @@ export class AppWindow {
     const bars = this.metre?.bars ?? null;
     this.frame.setMetre(bars && model ? metreTicks(bars, this.metre!.beats, (k) => this.metre!.barNumber(k), model.rate) : null);
     this.navGl.setModel(model);
+    if (!model && this.audio) this.navGl.setDuration(this.duration, this.rate);
+    this.audioGl.setViewRate(this.rate);
     this.checksums = null;
     this.refreshChecks();
     const [t0, t1] = [this.range.t0, this.range.t1];
@@ -587,7 +660,7 @@ export class AppWindow {
   // ------------------------------------------------------------------ pages
 
   private buildPages(): void {
-    this.pages = this.model ? buildPages(this.model, this.state) : [];
+    this.pages = this.model || this.audio || this.audioPending ? buildPages(this.model, this.state) : [];
     this.pageList.replaceChildren(
       ...this.pages.map((p) => {
         const b = el("button", "page-button", p.name);
@@ -653,8 +726,11 @@ export class AppWindow {
     );
     this.content.style.height = `${total}px`;
     const children: HTMLElement[] = [];
+    const pitches = this.audioGl.pitchRange();
     this.views.forEach((v, i) => {
       v.box = boxes[i];
+      // the pitch range follows the spectrogram once it is there (drawing.md, section 4.4)
+      if (v.plan.autoPitch) v.axis = pitches ?? undefined;
       children.push(this.caption(v), ...this.axis(v), ...this.waiting(v));
     });
     this.content.replaceChildren(...children);
@@ -698,7 +774,10 @@ export class AppWindow {
     const needs = spectrogram || v.plan.items.some((i) => i.type === "waveform");
     if (!needs) return [];
     // data.md, section 2; the waveform and the spectrogram are drawn from W5
-    const text = this.audioPending ? "decoding the audio…" : this.audio ? (spectrogram ? "computing the spectrogram…" : "") : this.audioError || "no audio";
+    let text: string;
+    if (this.audioPending || (this.audio && !spectrogram && !this.audioGl.hasWaveform)) text = "decoding the audio…";
+    else if (this.audio) text = spectrogram && !this.audioGl.hasSpectrogram ? "computing the spectrogram…" : "";
+    else text = this.audioError || "no audio";
     if (!text) return [];
     const w = el("div", "waiting", text);
     w.style.top = `${v.box.plotTop}px`;
@@ -813,16 +892,16 @@ export class AppWindow {
       slots.push({ lane: v.gl, box: { x: this.plotLeft, y: top, w: this.plotWidth, h: v.box.plotHeight }, axis: v.axis });
     }
     // label texts not yet in the atlas: those of the lanes on view first
-    if (this.model) {
+    if (this.model || this.audio) {
       const deadline = performance.now() + ATLAS_SLICE;
-      const rate = this.model.rate;
+      const rate = this.rate;
       this.workView.set(this.range.t0 * rate, this.range.t1 * rate, this.plotWidth);
       for (const s of slots) again = s.lane.work(this.workView, deadline) || again;
       for (const v of this.views) again = v.gl.work(this.workView, deadline) || again;
     }
     this.navigator.hot = this.navHot;
     this.frame.draw({
-      rate: this.model?.rate ?? 1,
+      rate: this.rate,
       t0: this.range.t0,
       t1: this.range.t1,
       scale: this.scale,
@@ -832,7 +911,7 @@ export class AppWindow {
       grid: this.settings.grid,
       playhead: this.playhead,
       hot: this.hot,
-      navigator: this.model ? this.navigator : null,
+      navigator: this.model || this.audio ? this.navigator : null,
     });
     this.frames++;
     if (this.model && this.navGl.pending()) again = true;
@@ -1075,6 +1154,8 @@ export class AppWindow {
     this.canvas.addEventListener("webglcontextrestored", () => {
       this.lost = false;
       this.gpu = new Gpu(this.canvas, this.scale);
+      this.audioGl.reset(this.gpu);
+      this.gpu.audio = this.audioGl;
       this.frame.reset(this.gpu);
       this.navGl.reset(this.gpu, this.model);
       for (const v of this.views) v.gl = new LaneGl(this.gpu, v.plan);
@@ -1232,6 +1313,8 @@ export class AppWindow {
         output: this.outputText,
         engine: this.engine !== null,
         ms: { ...this.audioMs },
+        waveform: this.audioGl.hasWaveform,
+        spectrogram: this.audioGl.hasSpectrogram,
       }),
       checks: () => this.checks.map((c) => ({ ...c })),
       banner: () => this.problems(),

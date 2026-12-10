@@ -164,6 +164,12 @@ export class LaneGl {
           g.solid.dashed(toY(item.at), AXIS_C, scale);
           g.solid.flush();
           break;
+        case "waveform":
+          g.audio?.drawWaveform(view, w, h, scale);
+          break;
+        case "spectrogram":
+          g.audio?.drawSpectrogram(view, ox, oy, w, h, axis);
+          break;
         default:
           break;
       }

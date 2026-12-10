@@ -50,7 +50,8 @@ float lo;
 float hi;
 void take(float v) { lo = min(lo, v); hi = max(hi, v); }
 
-// The value at frame coordinate x (relative to uLeftFrame), where there is one.
+// The value at frame coordinate x (relative to uLeftFrame), where there is
+// one: its lowest and highest, which differ for a waveform's samples.
 void edge(float x) {
   float fx = floor(x);
   int i = uLeftFrame + int(fx);
@@ -58,17 +59,17 @@ void edge(float x) {
   if (uStep == 1) {
     if (i < 0 || i >= uFrames) return;
     vec2 p = pairAt(uOffsets[0] + i);
-    if (p.x <= p.y) take(p.x);
+    if (p.x <= p.y) { take(p.x); take(p.y); }
     return;
   }
   if (i < 0 || i > uFrames - 1) return;
   vec2 a = pairAt(uOffsets[0] + i);
   if (i == uFrames - 1 || f == 0.0) {
-    if (f == 0.0 && a.x <= a.y) take(a.x);
+    if (f == 0.0 && a.x <= a.y) { take(a.x); take(a.y); }
     return;
   }
   vec2 b = pairAt(uOffsets[0] + i + 1);
-  if (a.x <= a.y && b.x <= b.y && !brokenAfter(i)) take(mix(a.x, b.x, f));
+  if (a.x <= a.y && b.x <= b.y && !brokenAfter(i)) { take(mix(a.x, b.x, f)); take(mix(a.y, b.y, f)); }
 }
 
 float place(float v) {

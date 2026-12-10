@@ -34,19 +34,7 @@ export function buildLevels(
   minBlocks: number,
 ): Levels {
   const n = lo.length;
-  const counts: number[] = [Math.ceil(n / base)];
-  const sizes: number[] = [base];
-  while (Math.floor(counts[counts.length - 1] / factor) >= minBlocks) {
-    counts.push(Math.ceil(counts[counts.length - 1] / factor));
-    sizes.push(sizes[sizes.length - 1] * factor);
-  }
-  const offsets: number[] = [];
-  let total = 0;
-  for (const c of counts) {
-    offsets.push(total);
-    total += c;
-  }
-  const data = new Float32Array(total * 2);
+  const { data, offsets, counts, sizes } = layout(Math.ceil(n / base), base, factor, minBlocks);
 
   // Level 0
   if (base === 1) {
@@ -70,7 +58,29 @@ export function buildLevels(
       data[2 * b + 1] = h;
     }
   }
-  // Each level from the one before
+  fillLevels(data, offsets, counts, factor);
+  return { data, offsets, counts, sizes };
+}
+
+/** The place of every level, level 0 having `blocks` blocks of `base`. */
+function layout(blocks: number, base: number, factor: number, minBlocks: number): Levels {
+  const counts: number[] = [blocks];
+  const sizes: number[] = [base];
+  while (Math.floor(counts[counts.length - 1] / factor) >= minBlocks) {
+    counts.push(Math.ceil(counts[counts.length - 1] / factor));
+    sizes.push(sizes[sizes.length - 1] * factor);
+  }
+  const offsets: number[] = [];
+  let total = 0;
+  for (const c of counts) {
+    offsets.push(total);
+    total += c;
+  }
+  return { data: new Float32Array(total * 2), offsets, counts, sizes };
+}
+
+/** Each level from the one before, level 0 being in place. */
+function fillLevels(data: Float32Array, offsets: number[], counts: number[], factor: number): void {
   for (let k = 1; k < counts.length; k++) {
     const src = offsets[k - 1];
     const srcCount = counts[k - 1];
@@ -88,7 +98,6 @@ export function buildLevels(
       data[2 * (dst + b) + 1] = h;
     }
   }
-  return { data, offsets, counts, sizes };
 }
 
 /** Levels of a curve: level 0 is its values, a factor of 4, down to 4 blocks. */
@@ -100,4 +109,75 @@ export function curveLevels(values: Float32Array): Levels {
  * while the next level has at least 256 blocks. */
 export function waveformLevels(lo: Float32Array, hi: Float32Array): Levels {
   return buildLevels(lo, hi, 16, 4, 256);
+}
+
+/** Waveform levels (derived-data.md, section 1). */
+export const WAVE_BLOCK = 16;
+export const WAVE_FACTOR = 4;
+export const WAVE_MIN_BLOCKS = 256;
+
+/**
+ * Waveform levels built from the audio a piece at a time, so that nothing
+ * the length of the track is held but level 0 (a pair per 16 samples).
+ * Every piece but the last starts on a multiple of 16 samples.
+ */
+export class WaveformBuilder {
+  readonly levels: Levels;
+
+  constructor(readonly samples: number) {
+    this.levels = layout(Math.ceil(samples / WAVE_BLOCK), WAVE_BLOCK, WAVE_FACTOR, WAVE_MIN_BLOCKS);
+    const d = this.levels.data;
+    for (let i = 0; i < this.levels.counts[0]; i++) {
+      d[2 * i] = EMPTY_LO;
+      d[2 * i + 1] = EMPTY_HI;
+    }
+  }
+
+  /** Samples from `at` of the two channels played; `right` null for a mono file. */
+  add(at: number, left: Float32Array, right: Float32Array | null): void {
+    const d = this.levels.data;
+    const r = right ?? left;
+    for (let i = 0; i < left.length; i++) {
+      const a = left[i];
+      const b = r[i];
+      const k = 2 * Math.floor((at + i) / WAVE_BLOCK);
+      const lo = a < b ? a : b;
+      const hi = a < b ? b : a;
+      if (lo < d[k]) d[k] = lo;
+      if (hi > d[k + 1]) d[k + 1] = hi;
+    }
+  }
+
+  /** The levels above 0, once every piece is in. */
+  finish(): Levels {
+    fillLevels(this.levels.data, this.levels.offsets, this.levels.counts, WAVE_FACTOR);
+    return this.levels;
+  }
+}
+
+/** What a view of the waveform draws (derived-data.md, section 1). */
+export interface WaveView {
+  /** The level, or -1 for the samples. */
+  level: number;
+  /** Samples per point: the block size, or 1. */
+  size: number;
+  /** Blocks (or samples) drawn: [first, end). */
+  first: number;
+  end: number;
+}
+
+/**
+ * Samples `first` to `last` drawn on `pixels` pixels: the coarsest level
+ * whose block is no larger than `(last - first) / pixels`, or the samples
+ * when even level 0 is larger. The range is kept within the audio first.
+ */
+export function waveView(levels: Levels, samples: number, first: number, last: number, pixels: number): WaveView {
+  const a = Math.max(0, first);
+  const b = Math.min(samples, last);
+  const per = (b - a) / Math.max(1, pixels);
+  let level = -1;
+  for (let k = 0; k < levels.sizes.length; k++) if (levels.sizes[k] <= per) level = k;
+  if (level < 0) return { level, size: 1, first: Math.floor(a), end: Math.ceil(b) };
+  const size = levels.sizes[level];
+  return { level, size, first: Math.floor(a / size), end: Math.min(levels.counts[level], Math.ceil(b / size)) };
 }

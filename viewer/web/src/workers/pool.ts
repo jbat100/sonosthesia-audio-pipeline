@@ -1,7 +1,8 @@
 // The spectrogram on the transform workers (PLAN.md, section 4.8): one
 // worker per group of rows, each given its signal by transfer as soon as the
 // derive worker has made it. When every group has its peak, each is made
-// 8-bit against the peak of the whole grid.
+// 8-bit against the peak of the whole grid. The workers are ended once the
+// grid is made (endTransform), so that none holds memory while idle.
 
 import { groupRows, spectrogramGrid, type Grid } from "../derived/cqt";
 import type { TransformReply, TransformRequest } from "./transform.worker";
@@ -58,4 +59,10 @@ export function startTransform(load: number, rate: number, samples: number, tuni
     },
     result,
   };
+}
+
+/** Ends the transform workers: once a spectrogram is made, or when its load is replaced. */
+export function endTransform(): void {
+  for (const w of workers) w.terminate();
+  workers.length = 0;
 }

@@ -1,16 +1,20 @@
-// The derive worker (PLAN.md, section 4.2): takes the decoded audio in pieces
-// of about a million samples (the main thread copies each with
-// copyFromChannel and transfers it), and builds the waveform levels, the mono
-// signal and the halved signals of the spectrogram's groups, which it hands
-// back one by one, as each is ready, for the transform workers.
+// The derive worker (PLAN.md, section 4.2): takes the audio played in pieces
+// (the main thread copies each with copyFromChannel and transfers it), builds
+// the waveform levels a piece at a time and the mono signal, then hands the
+// signals of the spectrogram's groups to the transform workers one by one,
+// each as soon as it is made, keeping only the one the next is halved from.
+//
+// Held at most: level 0 of the waveform (a pair per 16 samples), the mono
+// signal, and one halved signal at a time.
 
 import { workerScope } from "./scope";
-import { waveformLevels, type Levels } from "../derived/levels";
-import { groupSignals, spectrogramGrid } from "../derived/cqt";
+import { WaveformBuilder, type Levels } from "../derived/levels";
+import { halve, halvingFilter, spectrogramGrid } from "../derived/cqt";
 
 export type DeriveRequest =
   | { type: "begin"; load: number; samples: number; rate: number; tuning: number }
-  | { type: "piece"; load: number; at: number; left: Float32Array; right: Float32Array }
+  /** `right` null for a mono file, played on both channels. */
+  | { type: "piece"; load: number; at: number; left: Float32Array; right: Float32Array | null }
   | { type: "end"; load: number };
 
 export type DeriveReply =
@@ -18,7 +22,7 @@ export type DeriveReply =
   | { type: "group"; load: number; g: number; signal: Float32Array; ms: number };
 
 const scope = workerScope<DeriveRequest>();
-let cur: { load: number; rate: number; tuning: number; lo: Float32Array; hi: Float32Array; mono: Float32Array; t0: number } | null = null;
+let cur: { load: number; rate: number; tuning: number; wave: WaveformBuilder; mono: Float32Array; t0: number } | null = null;
 
 scope.onmessage = (e: MessageEvent<DeriveRequest>) => {
   const m = e.data;
@@ -27,8 +31,7 @@ scope.onmessage = (e: MessageEvent<DeriveRequest>) => {
       load: m.load,
       rate: m.rate,
       tuning: m.tuning,
-      lo: new Float32Array(m.samples),
-      hi: new Float32Array(m.samples),
+      wave: new WaveformBuilder(m.samples),
       mono: new Float32Array(m.samples),
       t0: performance.now(),
     };
@@ -36,26 +39,25 @@ scope.onmessage = (e: MessageEvent<DeriveRequest>) => {
   }
   if (!cur || m.load !== cur.load) return;
   if (m.type === "piece") {
-    const { lo, hi, mono } = cur;
+    cur.wave.add(m.at, m.left, m.right);
+    const mono = cur.mono;
     const l = m.left;
     const r = m.right;
-    for (let i = 0, n = m.at; i < l.length; i++, n++) {
-      const a = l[i];
-      const b = r[i];
-      lo[n] = a < b ? a : b;
-      hi[n] = a < b ? b : a;
-      mono[n] = 0.5 * (a + b);
-    }
+    if (r) for (let i = 0, n = m.at; i < l.length; i++, n++) mono[n] = 0.5 * (l[i] + r[i]);
+    else mono.set(l, m.at);
     return;
   }
-  // end: levels first (the waveform is part of P9), then the groups
+  // end: the levels first (the waveform is part of P9), then the groups
   const c = cur;
-  const levels = waveformLevels(c.lo, c.hi);
+  cur = null;
+  const levels = c.wave.finish();
   scope.postMessage({ type: "levels", load: c.load, ms: performance.now() - c.t0, levels } satisfies DeriveReply, [levels.data.buffer]);
   const grid = spectrogramGrid(c.rate, c.mono.length, c.tuning);
-  const signals = groupSignals(grid, c.mono);
-  signals.forEach((signal, g) => {
+  const filter = halvingFilter(grid.freqs[grid.rows - 1] / grid.rate);
+  let signal: Float32Array | null = c.mono;
+  for (let g = 0; g < grid.groups && signal; g++) {
+    const next: Float32Array | null = g + 1 < grid.groups ? halve(signal, filter) : null;
     scope.postMessage({ type: "group", load: c.load, g, signal, ms: performance.now() - c.t0 } satisfies DeriveReply, [signal.buffer]);
-  });
-  cur = null;
+    signal = next;
+  }
 };

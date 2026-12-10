@@ -4,10 +4,11 @@ Being built. This folder will hold a viewer of `.xas` files that
 runs in a web browser: TypeScript, WebGL2 for the lanes, Web Audio for
 playback, and nothing to install. Milestones W0 (measurements), W1
 (the reader and the model, tested against the shared fixtures), W2
-(drawing a file), W3 (the window) and W4 (audio) are done (PLAN.md,
-sections 9 and 10): it opens an `.xas` file and its audio, shows the
-pages, panels and summary, checks the pair and plays it; the waveform
-and the spectrogram are not drawn yet.
+(drawing a file), W3 (the window), W4 (audio) and W5 (the waveform
+and the spectrogram) are done (PLAN.md, sections 9 and 10): it opens
+an `.xas` file and its audio, shows the pages, panels and summary,
+checks the pair, plays it, and draws its waveform and spectrogram;
+folders, watching and export are not there yet.
 
 - **What it does** is in [the specification](../spec/README.md), which
   it shares with the other viewers.

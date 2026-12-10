@@ -905,6 +905,22 @@ its time is nearly the same for every track; it runs on the main
 thread in slices of 8 ms. Every check passes on both tracks in both
 browsers, the offset found 0.
 
+**W5, the waveform and the spectrogram** (P9, P10), from the files
+handed over, in the window, with the same test (headless, 2026-12-10):
+
+| | Chromium: playable | waveform | spectrogram | Firefox: playable | waveform | spectrogram |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Jonquilla, 4.1 min, MP3 | 1388 ms | 1699 ms | 2962 ms | 1542 ms | 1804 ms | 3301 ms |
+| Anubis, 3.0 min, MP3 | 1159 ms | 1396 ms | 2314 ms | 1178 ms | 1394 ms | 2474 ms |
+
+P9 (2 s to playable with the waveform) and P10 (4 s to the
+spectrogram) are met on both tracks in both browsers. The waveform
+comes about 0.3 s after the audio is playable: the mono signal is
+handed to the derive worker in pieces of 2^18 samples, one per task,
+and level 0 is built as they arrive. The spectrogram's groups go to
+the transform workers one at a time as they are halved, so the first
+groups are computed while the later ones are still being made.
+
 **W4, C10 in the browsers**: `match` of `drums.mp3` against
 `track.expected.json`:
 
@@ -930,7 +946,7 @@ fails 15 more, quiet frames near -60 dB, which it rounds to 16 bits
 | W2 Drawing a file | Done 2026-12-10 | Every page of the conformance file, `drums`, Jonquilla and Anubis draws in Chromium and Firefox without an error. See *W2* below |
 | W3 The window | Done 2026-12-10 | Every row of window.md, sections 7 and 8, that needs no audio, files dropped or export is checked in `test/browser/window.spec.ts`, in Chromium and Firefox. See *W3* below |
 | W4 Audio | Done 2026-12-10 | C9, C10 (with decision 11) and C13 pass in Chromium and Firefox. P14 and P6 are owed by ear. See *W4* below |
-| W5 Waveform and spectrogram | Not started | |
+| W5 Waveform and spectrogram | Done 2026-12-10 | C7 and C8 pass in `npm test`; P9 and P10 are met on Jonquilla and Anubis in Chromium and Firefox; the notes of Jonquilla's bass sit on their pitch over the spectrogram (by eye). See *W5* below |
 | W6 Files | Not started | |
 | W7 Export | Not started | Needs `fixtures/export/` for C15 |
 | W8 Performance | Not started | |
@@ -1150,6 +1166,52 @@ offset (*Playback* menu). Tests: `test/unit/audio.test.ts`,
 - *Not judged by ear yet*: P14 (`?clock`, and a real track) and P6
   (playing while pages are drawn, while a file is reloaded). Both are
   the owner's.
+
+**W5, what was built.** `src/derived/levels.ts`: `WaveformBuilder`
+builds the waveform's level 0 a piece at a time (blocks of 16 samples)
+and the coarser levels at the end, by 4, down to 256 blocks;
+`waveView` chooses the level for a span and a width, or the samples
+themselves (level -1) below 16 samples a pixel. `src/workers/`: the
+derive worker takes the mono signal in pieces, builds level 0 as they
+come, posts the levels at the end, then the spectrogram's groups one at
+a time, each halved from the one before it and then handed over; the
+pool ends the transform workers once the result is in (`endTransform`).
+`src/gl/audio.ts`: `AudioGl` holds the levels, the `AudioBuffer` (for
+the window of samples of the closest zoom: three times the span on
+view, at least 2^14 samples, uploaded again only when the view leaves
+it) and the spectrogram as an image through the renderer of images of
+W2 (tiles, coarser copies, `max`), placed between the pitches it
+covers. The waveform and the spectrogram renderers of lanes, the
+navigator's waveform (the loudness until it is in), the pitch range of
+an `autoPitch` lane from the spectrogram, the waiting texts
+(`decoding the audio…`, `computing the spectrogram…`), and a page of
+the audio alone (*Overview*: waveform and spectrogram) when there is
+no XAS file. The shader's `edge()` in `src/gl/curves.ts` takes the
+lowest and the highest value of a column, so the waveform's levels draw
+as a band; curves pass the same value twice and are unchanged. Tests:
+`test/unit/waveform.test.ts` (C7, the levels built whole and in
+pieces, the queries), `test/unit/spectrogram.test.ts` (C8, since W0),
+and the *W5* tests of `test/browser/playback.spec.ts` (zooms down to
+the samples without a GL error or a lane left waiting; the pitch range
+following the spectrogram).
+
+**W5, what the next milestones should know:**
+
+- *The view rate* is the model's rate, else the audio's; the levels and
+  the spectrogram are in samples of the audio and are scaled by
+  `viewRate / audioRate` when drawn. When a file of another rate is
+  loaded, `AudioGl.setViewRate` follows.
+- *Dropping the audio* (a new track, a reload) clears `AudioGl` and
+  ends the transform workers; a result arriving for an older load is
+  ignored, as the levels and groups are.
+- *Memory*: the derive worker now keeps only level 0 and the mono
+  signal, which it lets go as the groups are handed over; measured
+  again at W8 (section 9).
+- *Checked by eye*: the drums at every zoom down to the samples, and
+  Jonquilla's *Pitch* page (bass) from 1:00 to 1:08 and 1:02 to 1:04,
+  where each note sits on its line of the spectrogram.
+- *The spectrogram at the closest zooms* shows its frames as wide
+  columns (a hop of 512 samples): this is what it holds, not a fault.
 
 **Spec changes** since this plan was written:
 

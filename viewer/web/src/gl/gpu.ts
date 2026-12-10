@@ -1,6 +1,7 @@
 // The one context and everything drawn with it: the renderers, the colour
 // maps, the label atlas, and the data uploaded for the track on view.
 
+import type { AudioGl } from "./audio";
 import { createContext, glInfo, type GLInfo } from "./context";
 import { CurveRenderer, type CurveLayer } from "./curves";
 import { colourMapTexture, ImageRenderer, type ImageLayer } from "./image";
@@ -31,6 +32,8 @@ export class Gpu {
   private readonly cache = new Map<string, Resource>();
   /** Bytes uploaded for the track. */
   bytes = 0;
+  /** What the audio of the track gives the lanes (the window owns it). */
+  audio: AudioGl | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement, public scale: number) {
     this.gl = createContext(canvas);

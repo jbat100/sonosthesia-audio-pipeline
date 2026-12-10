@@ -1,6 +1,6 @@
 // The navigator (drawing.md, section 8): the whole track from 2% of the
-// duration before 0 to 2% after the end. The normalised mix.loudness
-// mirrored about the middle (the waveform once there is audio, W5), the
+// duration before 0 to 2% after the end. The waveform, or with no audio the
+// normalised mix.loudness mirrored about the middle, the
 // sections as bands with their labels in a strip above it, the frame of the
 // range on view and the playhead.
 
@@ -32,6 +32,12 @@ export class NavigatorGl {
   rate = 1;
 
   constructor(private gpu: Gpu) {}
+
+  /** The duration and the rate of a track without an XAS file: those of its audio. */
+  setDuration(duration: number, rate: number): void {
+    this.duration = Math.max(duration, 1e-3);
+    this.rate = rate;
+  }
 
   setModel(model: XasModel | null): void {
     this.sections = null;
@@ -82,8 +88,11 @@ export class NavigatorGl {
     const pad = 0.02 * this.duration;
     this.view.set(-pad * this.rate, (this.duration + pad) * this.rate, w);
     const strip = Math.round(h * SECTIONS_SHARE);
-    // the loudness, under the strip, mirrored about its middle
-    if (this.loudness) {
+    // the waveform, or the loudness mirrored about its middle, under the strip
+    if (g.audio?.hasWaveform) {
+      gl.viewport(ox, oy, w, h - strip);
+      g.audio.drawWaveform(this.view, w, h - strip, scale);
+    } else if (this.loudness) {
       const s = this.style;
       const [lo, hi] = this.range;
       gl.viewport(ox, oy, w, h - strip);
