@@ -197,7 +197,7 @@ function element(s: Signal, e: number): Float32Array {
   return out;
 }
 
-function timing(s: Signal): { firstTick: number; periodTicks: number } {
+export function timing(s: Signal): { firstTick: number; periodTicks: number } {
   const d = s.component!.stream.descriptor;
   return { firstTick: d.firstTick, periodTicks: d.periodTicks };
 }

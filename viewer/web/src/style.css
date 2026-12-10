@@ -22,22 +22,53 @@ canvas.gl { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-ind
 #flash { width: 160px; height: 160px; margin-top: 12px; background: var(--surface); }
 
 /* The viewer (src/ui/). The canvas lies under it; the parts over a plot
-   are transparent, the others opaque. Sizes are those of src/ui/layout.ts. */
-.viewer { position: fixed; inset: 0; z-index: 1; display: grid; grid-template-columns: 120px minmax(0, 1fr) 280px; grid-template-rows: 32px minmax(0, 1fr); }
-.viewer .toolbar { grid-column: 1 / 4; display: flex; align-items: center; gap: 12px; padding: 0 8px; background: var(--surface); }
-.viewer .open { cursor: pointer; padding: 3px 10px; border: 1px solid var(--axis); border-radius: 3px; }
-.viewer .open:hover { border-color: var(--secondary); }
-.viewer .file-name { color: var(--ink); }
-.viewer .status { color: var(--secondary); }
+   are transparent, the others opaque. Sizes are those of src/ui/layout.ts
+   and of the settings (custom properties set by src/ui/window.ts). */
+.viewer { position: fixed; inset: 0; z-index: 1; display: grid; --pages: 120px; --side: 280px; --summary: 240px; --tree: 260px;
+  grid-template-columns: var(--pages) 4px minmax(0, 1fr) 4px var(--side);
+  grid-template-rows: 26px 40px 76px minmax(0, 1fr) 22px; }
+.viewer button { font: inherit; color: inherit; }
+.viewer .menu { grid-column: 1 / -1; position: relative; display: flex; background: var(--surface); border-bottom: 1px solid var(--plane); z-index: 3; }
+.viewer .menu-title { all: unset; padding: 0 10px; line-height: 26px; cursor: default; }
+.viewer .menu-title:hover, .viewer .menu-title.open { background: var(--axis); }
+.viewer .menu-list { position: absolute; top: 26px; min-width: 240px; background: var(--surface); border: 1px solid var(--axis); padding: 3px 0; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); }
+.viewer .menu-item { all: unset; display: grid; grid-template-columns: 16px 1fr auto; gap: 6px; width: calc(100% - 20px); padding: 3px 10px; cursor: default; }
+.viewer .menu-item:hover:not(:disabled) { background: var(--axis); }
+.viewer .menu-item:disabled { color: var(--secondary); opacity: 0.6; }
+.viewer .menu-keys { color: var(--secondary); }
+.viewer .menu-separator { height: 1px; margin: 3px 0; background: var(--axis); }
+.viewer .transport { position: static; height: auto; line-height: normal; z-index: auto; grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 10px; background: var(--surface); white-space: nowrap; overflow: hidden; }
+.viewer .transport .tb { all: unset; width: 26px; height: 26px; text-align: center; border-radius: 3px; cursor: pointer; font-size: 14px; }
+.viewer .transport .tb:hover:not(:disabled) { background: var(--axis); }
+.viewer .transport .tb:disabled { color: var(--secondary); opacity: 0.5; cursor: default; }
+.viewer .transport .tb.follow { width: auto; padding: 0 8px; font-size: 12px; }
+.viewer .transport .position { font-variant-numeric: tabular-nums; font-size: 14px; min-width: 84px; }
+.viewer .transport .bar, .viewer .transport .tempo { font-variant-numeric: tabular-nums; min-width: 70px; }
+.viewer .transport .spacer { flex: 1; }
+.viewer .transport .volume { display: flex; align-items: center; gap: 4px; }
+.viewer .transport .volume input { width: 90px; }
+.viewer .transport .volume-text { width: 36px; color: var(--secondary); font-variant-numeric: tabular-nums; }
+.viewer .transport .output { color: var(--secondary); min-width: 80px; }
+.viewer .switch { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.viewer .navigator { grid-column: 1 / -1; position: relative; }
 .viewer .pages { background: var(--surface); overflow-y: auto; display: flex; flex-direction: column; padding: 4px 0; }
 .viewer .page-button { all: unset; padding: 3px 10px; cursor: pointer; color: var(--secondary); }
 .viewer .page-button:hover { color: var(--ink); }
 .viewer .page-button.current { color: var(--ink); background: var(--axis); }
-.viewer .page { display: grid; grid-template-rows: 46px minmax(0, 1fr); min-width: 0; }
-.viewer .ruler { position: relative; }
-.viewer .lanes { position: relative; overflow-y: auto; overflow-x: hidden; }
+.viewer .splitter { background: var(--plane); cursor: col-resize; touch-action: none; }
+.viewer .splitter:hover { background: var(--axis); }
+.viewer .summary-split { cursor: row-resize; }
+.viewer .page { display: grid; grid-template-rows: auto auto 46px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.viewer .banner { grid-row: 1; background: #2a2416; border-left: 3px solid var(--warning); color: var(--warning); padding: 4px 8px; }
+.viewer .page-header { grid-row: 2; display: flex; gap: 16px; align-items: center; padding: 4px 8px 4px 104px; background: var(--plane); }
+.viewer .page-header select { background: var(--surface); color: var(--ink); border: 1px solid var(--axis); font: inherit; }
+.viewer .ruler { grid-row: 3; position: relative; }
+.viewer .body { grid-row: 4; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.viewer .body.with-summary { grid-template-rows: minmax(0, 1fr) 4px var(--summary); }
+.viewer .body.with-tree { grid-template-columns: var(--tree) 4px minmax(0, 1fr); }
+.viewer .lanes { position: relative; overflow-y: auto; overflow-x: hidden; min-height: 0; }
 .viewer .lanes-content { position: relative; }
-.viewer .caption { position: absolute; left: 104px; right: 0; height: 17px; line-height: 17px; white-space: nowrap; overflow: hidden; color: var(--ink); }
+.viewer .caption { position: absolute; left: 104px; right: 0; height: 17px; line-height: 17px; white-space: nowrap; overflow: hidden; color: var(--ink); pointer-events: none; }
 .viewer .caption .title { margin-right: 10px; }
 .viewer .caption .entry, .viewer .caption .note { margin-right: 10px; color: var(--ink); }
 .viewer .caption .badges { color: var(--secondary); }
@@ -45,8 +76,26 @@ canvas.gl { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-ind
 .viewer .axis-tick { position: absolute; left: 0; width: 96px; padding-right: 8px; text-align: right; transform: translateY(-50%); font-size: 10px; line-height: 12px; color: var(--secondary); white-space: nowrap; overflow: hidden; pointer-events: none; }
 .viewer .axis-tick::after { content: ""; position: absolute; right: 0; top: 50%; width: 5px; height: 1px; background: var(--axis); }
 .viewer .waiting { position: absolute; left: 108px; padding-top: 2px; font-style: italic; color: var(--secondary); pointer-events: none; }
+.viewer .summary { background: var(--surface); display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.viewer .tabs { display: flex; border-bottom: 1px solid var(--axis); }
+.viewer .tab { all: unset; padding: 3px 12px; cursor: pointer; color: var(--secondary); }
+.viewer .tab.current { color: var(--ink); border-bottom: 2px solid var(--ink); }
+.viewer .summary-body { overflow: auto; padding: 4px 8px; }
+.viewer .tree { background: var(--surface); overflow: auto; padding: 4px 6px; }
+.viewer .tree .node { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.viewer .tree .component { padding-left: 18px; }
+.viewer .tree .renderer, .viewer .tree .count { color: var(--secondary); margin-left: 6px; }
 .viewer .side { background: var(--surface); overflow: auto; padding: 0 8px; }
-.viewer .side h3 { font-size: 12px; font-weight: 600; margin: 10px 0 6px; }
+.viewer .side h3 { font-size: 12px; font-weight: 600; margin: 10px 0 4px; }
 .viewer .rows { border-collapse: collapse; width: 100%; }
 .viewer .rows th { text-align: left; font-weight: normal; color: var(--secondary); padding: 1px 8px 1px 0; vertical-align: top; white-space: nowrap; }
-.viewer .rows td { padding: 1px 0; word-break: break-word; font-variant-numeric: tabular-nums; }
+.viewer .rows td { padding: 1px 8px 1px 0; word-break: break-word; font-variant-numeric: tabular-nums; white-space: pre-wrap; }
+.viewer .rows thead th { color: var(--ink); border-bottom: 1px solid var(--axis); }
+.viewer .status-bar { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; padding: 0 10px; background: var(--surface); color: var(--secondary); white-space: nowrap; overflow: hidden; }
+.viewer .help { background: var(--surface); color: var(--ink); border: 1px solid var(--axis); max-width: 640px; }
+.viewer .help::backdrop { background: rgba(0, 0, 0, 0.5); }
+.viewer .help h2 { font-size: 14px; margin: 0 0 8px; }
+.viewer .help h3 { font-size: 12px; margin: 12px 0 4px; }
+.viewer .help .version { color: var(--secondary); }
+.viewer .help .close { margin-top: 8px; background: var(--axis); border: 0; padding: 4px 12px; cursor: pointer; }
+.viewer [hidden] { display: none !important; }

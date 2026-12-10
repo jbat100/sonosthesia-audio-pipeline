@@ -6,6 +6,7 @@
 import { barStep, firstTick, lower, MedianSpacing, numbered, timeStep, timeText, upper } from "../model/ruler";
 import type { Gpu } from "./gpu";
 import type { LaneGl } from "./lane";
+import type { NavigatorGl } from "./navigator";
 import { RectMode, rectStyle, type RectLayer } from "./rects";
 import { AXIS, hex, INK, PLANE, SECONDARY, SURFACE, WARNING } from "./theme";
 import { View } from "./view";
@@ -53,6 +54,8 @@ export interface FrameInput {
   playhead: number;
   /** The playhead is under the pointer. */
   hot: boolean;
+  /** The navigator's plot, and whether the pointer is over its frame. */
+  navigator: { gl: NavigatorGl; box: Box; hot: boolean } | null;
 }
 
 const C_PLANE = hex(PLANE);
@@ -134,6 +137,20 @@ export class Frame {
     }
 
     if (f.ruler) this.drawRuler(f, f.ruler, pxPerSecond);
+    if (f.navigator) {
+      const b = f.navigator.box;
+      const x = Math.round(b.x * s);
+      const y = Math.round(b.y * s);
+      const w = Math.round((b.x + b.w) * s) - x;
+      const h = Math.round((b.y + b.h) * s) - y;
+      if (w > 0 && h > 0) {
+        gl.viewport(x, H - y - h, w, h);
+        gl.scissor(x, H - y - h, w, h);
+        gl.clearColor(C_SURFACE[0], C_SURFACE[1], C_SURFACE[2], 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        f.navigator.gl.draw(x, H - y - h, w, h, s, f.t0, f.t1, f.playhead, f.navigator.hot);
+      }
+    }
 
     const cx0 = Math.round(f.clip.x * s);
     const cy0 = Math.round(f.clip.y * s);

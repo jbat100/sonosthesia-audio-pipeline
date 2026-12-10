@@ -6,7 +6,7 @@ import "./style.css";
 import { runBench } from "./bench/bench";
 import { installProbes } from "./bench/probes";
 import { runClock } from "./bench/clockpage";
-import { Viewer, type ViewerProbe } from "./ui/viewer";
+import { AppWindow, type ViewerProbe } from "./ui/window";
 
 declare global {
   interface Window {
@@ -18,4 +18,4 @@ const params = new URLSearchParams(location.search);
 if (params.has("bench")) void runBench(params);
 else if (params.has("probe")) installProbes();
 else if (params.has("clock")) runClock();
-else window.__viewer = new Viewer(document.body).probe();
+else window.__viewer = new AppWindow(document.body).probe();

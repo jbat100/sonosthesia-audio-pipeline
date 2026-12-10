@@ -83,7 +83,7 @@ test("wheel zooms about the pointer and a click selects", async ({ page }) => {
   // the sections row of the structure lane: a segment
   const caption = (await page.locator(".caption", { hasText: /^structure/ }).boundingBox())!;
   await page.mouse.click(box.x + 104 + (box.width - 104) / 8, caption.y + 17 + 10);
-  await expect(page.locator(".side .rows tr").first()).toBeVisible();
-  expect(await page.locator(".side .rows").innerText()).toContain("structure.sections");
+  await expect(page.locator(".side .selection tr").first()).toBeVisible();
+  expect(await page.locator(".side .selection").innerText()).toContain("structure.sections");
   expect(errors).toEqual([]);
 });

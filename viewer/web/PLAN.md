@@ -7,9 +7,9 @@ of static files.
 
 | | |
 | --- | --- |
-| State | Planned on 2026-12-10. W0 done the same day: the project is set up and the measurements are in section 9. W1 done: the reader and the model, with no screen. W2 done: a file's pages drawn, without audio |
+| State | Planned on 2026-12-10. W0 done the same day: the project is set up and the measurements are in section 9. W1 done: the reader and the model, with no screen. W2 done: a file's pages drawn, without audio. W3 done: the window, but what needs the audio |
 | Written for | The agents and engineers who build it, starting from this document and the repository alone |
-| Next step | Milestone W3 |
+| Next step | Milestone W4 |
 
 ## 1. How to use this plan
 
@@ -889,7 +889,7 @@ with and without `outputLatency` (section 10).
 | W0 Measure | Done 2026-12-10 | Every question has an answer, below and in section 9. Committed as 18e601f |
 | W1 Reader and model | Done 2026-12-10 | C1 to C6, C11, C12 pass in `npm test`. See *W1* below |
 | W2 Drawing a file | Done 2026-12-10 | Every page of the conformance file, `drums`, Jonquilla and Anubis draws in Chromium and Firefox without an error. See *W2* below |
-| W3 The window | Not started | |
+| W3 The window | Done 2026-12-10 | Every row of window.md, sections 7 and 8, that needs no audio, files dropped or export is checked in `test/browser/window.spec.ts`, in Chromium and Firefox. See *W3* below |
 | W4 Audio | Not started | |
 | W5 Waveform and spectrogram | Not started | |
 | W6 Files | Not started | |
@@ -1019,6 +1019,45 @@ zoomed; the wheel and a click).
   the browser test saves every page, whole and zoomed, for comparing.
 - *Vertical scrolling* is the DOM's; the frame reads its offset. No
   trailing was seen in the tests; not yet judged by eye while scrolling.
+
+**W3, what was built.** `src/ui/window.ts` (was `viewer.ts`): the state
+of the track and of the window in one place, the input, the frame. One
+module per part, each making its elements once with an `update`:
+`menu.ts` (File, View, Playback, Help), `transport.ts`, `parts.ts`
+(banner, header of a page, side panel, status bar), `summary.ts` (the
+four tabs, and the tree of "All"), `help.ts` (F1, with the version),
+`settings.ts` (one JSON value in local storage; a value of the wrong
+type is replaced by its default). `src/gl/navigator.ts`: loudness
+mirrored, sections, the frame, the playhead. `src/model/follow.ts`:
+follow modes and the targets of Left and Right. The checksums are
+verified after the file is shown and reported as the fourth check.
+Tests: `test/unit/window.test.ts`, `test/browser/window.spec.ts`.
+
+**W3, the rows of window.md, sections 7 and 8:**
+
+| Row | Where checked |
+| --- | --- |
+| Wheel, horizontal scroll, drag in a lane | `window.spec.ts`, first test (zoom about the pointer to 0.75, pan by the width dragged) |
+| Click in the ruler or the navigator | Second test |
+| Drag the playhead | Second test, paused; while playing is W4 |
+| Click in a lane, move over a lane | Third test (Selection, Cursor) |
+| The frame of the navigator and its edges | Fourth test |
+| Drop files | W6 |
+| Space; the volume; latency offset; output device | W4: they need the audio. The volume is kept as a setting already |
+| Home, Left, Right (records of the lane, else bar lines), N, B, F, Ctrl+0, Ctrl+=, Ctrl+- | Fifth test |
+| F5, Ctrl+O, F1 | Sixth test. F5 reads the same `File` again; watching is W6 |
+| Ctrl+E, Ctrl+Shift+E | W7: the menu has them, disabled |
+| Settings kept between runs; the page and the range not | Seventh test (Normalised, Bar lines, Follow, the width of the page list); defaults, eighth |
+| The size and place of the window | Not the page's: the browser's window |
+
+- *Playing* (W4): `playPause`, `stop` and `followFrame` are in
+  `window.ts`, empty or not yet called; the transport's buttons are
+  disabled and the output says `no audio`. Follow applies only while
+  playing, as window.md, section 6, has it.
+- *Bar lines* now default to off, as the settings table has them (W2
+  drew them on).
+- *Not judged by eye yet*: the lanes scrolled vertically against their
+  captions (section 4.3) and the menus' look.
 
 **Spec changes** since this plan was written:
 
