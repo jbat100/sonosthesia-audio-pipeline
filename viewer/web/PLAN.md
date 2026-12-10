@@ -7,9 +7,9 @@ of static files.
 
 | | |
 | --- | --- |
-| State | Planned on 2026-12-10. Nothing is built: this folder holds this plan, a README and a `.gitignore` |
+| State | Planned on 2026-12-10. W0 done the same day: the project is set up and the measurements are in section 9. Nothing of the viewer itself is built |
 | Written for | The agents and engineers who build it, starting from this document and the repository alone |
-| Next step | Milestone W0 (section 6) |
+| Next step | The owner reads section 9 and says whether to go on (W0, *Done when*); then milestone W1 |
 
 ## 1. How to use this plan
 
@@ -43,7 +43,15 @@ Do not regenerate fixtures to make a test pass.
 
 Nothing of the web toolchain was installed on the owner's machine
 (Windows 11) on 2026-12-10: no Node.js, npm, bun or deno. Ask the owner
-before installing anything on it.
+before installing anything on it. With the owner's leave, W0 installed
+Node.js (with winget) and Playwright's Chromium and Firefox the same
+day; the versions are in section 9.
+
+On that machine, Git Bash does not have Node.js on its `PATH` until a
+new shell is started (`export PATH="/c/Program Files/nodejs:$PATH"`),
+and a shell may start Node with the drive letter in lower case (`c:\`),
+which breaks Vitest; `npm test` goes through `scripts/vitest.mjs`,
+which corrects it.
 
 | Needed | For | Note |
 | --- | --- | --- |
@@ -118,6 +126,8 @@ viewer/web/
     unit/      Vitest: conformance C1 to C8, C11, C12, C15, and unit
                tests
     browser/   Playwright: C9, C10, C13, drawing smoke tests, bench
+  scripts/     bench.mjs (npm run bench), vitest.mjs (npm test)
+  bench-results/  the JSON of each bench run; not committed
 ```
 
 - `xas/`, `model/` and `derived/` import nothing of the browser (no
@@ -438,11 +448,28 @@ target. Without a handle (a download), it downloads again.
   hand from the specification, as small descriptors built in the test.
 - **Frame times in a browser.** `performance.now()` around our own work
   misses what the graphics process does afterwards. The bench
-  therefore records the time between frames as well, and Playwright
-  starts Chromium with the frame rate unlocked
-  (`--disable-frame-rate-limit --disable-gpu-vsync`; check that the
-  flags still exist) so that the time between frames is the cost of a
-  frame. Sound without a gesture needs
+  therefore records three times per frame: the wall time between
+  frames, our own work, and the time on the graphics processor from
+  `EXT_disjoint_timer_query_webgl2` (which Chrome has). It runs at the
+  display's own rate (`npm run bench -- --vsync`): a frame that costs
+  more than a refresh shows as a wall time of two refreshes.
+  *Changed at W0.* This plan first said to unlock the frame rate
+  (`--disable-frame-rate-limit --disable-gpu-vsync`; the flags still
+  exist) so that the time between frames is the cost of a frame. It is
+  not: unlocked, the page submits about 2000 frames a second, the
+  graphics process falls behind, and the page is held back for 20 to
+  130 ms every 100 to 200 ms, while the graphics processor's own time
+  stays under 1 ms (section 9). Those stalls are the browser's, and
+  measure nothing of ours. Without `--vsync` the script still runs
+  unlocked, for comparison.
+- **Headless Chromium draws WebGL in software** (SwiftShader) on
+  Windows. The bench therefore runs headed by default, and records the
+  renderer, which says `SwiftShader` when it is software (risk 10).
+- **The graphics processor.** On a machine with two, Chrome chooses one
+  for its whole graphics process, and `powerPreference` of the context
+  did not change it on the owner's machine: both settings drew on the
+  built-in one. The budget names the built-in one, so that is what is
+  measured. Sound without a gesture needs
   `--autoplay-policy=no-user-gesture-required`.
 - **A synthetic track** for the bench, made in the page when no file is
   given (`?bench&synthetic=45`): fifty continuous signals of noise and
@@ -640,7 +667,12 @@ Dependencies added:
 
 | Package | For | Licence | Milestone |
 | --- | --- | --- | --- |
-| | | | |
+| None at run time | The built viewer is our code only | | W0 |
+
+The tools of section 3 (TypeScript, Vite, Vitest, Playwright, ESLint
+with `typescript-eslint`, `@types/node`) are development dependencies,
+pinned in `package.json` and listed in section 9; none of them is in the
+built viewer. All are MIT or Apache 2.0.
 
 **Open, for the owner:** whether the viewer is put on a public address
 (GitHub Pages would do: it is a static folder), and whether it should
@@ -653,32 +685,151 @@ Filled by W0 and W8. One block per run: the date, the commit, the
 machine, the display and its scale, the browser and its version, the
 track.
 
-**Tools pinned** (W0):
+**Tools pinned** (W0, 2026-12-10):
 
 | Tool | Version |
 | --- | --- |
-| | |
+| Node.js | 26.15.0 (LTS), npm 11.21.3 |
+| TypeScript | 6.0.3 |
+| Vite | 8.4.2 |
+| Vitest | 5.1.2 |
+| Playwright | 1.65.2: Chromium 159.0.8154.6, Firefox 159.0 |
+| ESLint | 10.16.0, `@eslint/js` 10.0.1, `typescript-eslint` 8.75.0 |
+| `@types/node` | 26.6.12 |
+
+**The machine** of every W0 run: the owner's laptop, Windows 11 Pro
+(10.0.26200), Intel Core i7-11800H (8 cores, 16 threads), 32 GB, Intel
+UHD Graphics (built in) and an NVIDIA GeForce RTX 3060 Laptop GPU. The
+built-in display at 1920 by 1080, 144 Hz. Window of 1500 by 950 logical
+pixels at scale 1 and 2. Chromium 159 of Playwright, headed. Measured
+at commit 7fcf809 with the W0 work not committed.
 
 **Reference track and long track** (name, length, rate, profile,
 number of streams; the files are not committed):
 
 | Track | |
 | --- | --- |
-| | |
+| Reference | `ES_jonquilla.mp3` and `.xas` from the owner's `music` folder beside this repository: 4.1 minutes (247.7 s), 48 kHz, MP3 of 9.9 MB, XAS of 6.2 MB. No track of 5 minutes was at hand; the budgets were checked on this one and scale with length |
+| Second | `Anubis.mp3` and `.xas`, same folder: 3.0 minutes, 48 kHz, XAS of 4.5 MB (the track of the Qt viewer's measurements, [performance.md](../spec/performance.md), section 1) |
+| Long | The synthetic track of section 5 at 45 minutes, for frames. No real track of 45 minutes was at hand |
 
-**Decoding** (W0), per browser and file of `fixtures/audio/`: length,
-clicks, verdict.
+**Decoding** (W0), per browser and file of `fixtures/audio/`, by
+`test/browser/w0-decode.spec.ts`: the browser's own decoder, in an
+`OfflineAudioContext` at the rate of the file.
 
-**Frames** (W0, W8), per page and mode: median, 95th percentile,
-largest, frames. Against P1 to P5.
+| File | Chromium 159 | Firefox 159 |
+| --- | --- | --- |
+| `clicks-44100.wav`, `.flac`, `clicks-48000.wav`, `.flac`, `clicks-48000-mono.wav` | Length and every click exact | Length and every click exact |
+| `clicks-44100.mp3`, `clicks-48000.mp3` | Length and every click exact: the decoder removes the delay and the padding of the LAME tag itself | Same |
+| `clicks-44100.ogg`, `clicks-48000.ogg` | Clicks on the reference's samples; **128 samples short at the end** (44109 for 44237, 48009 for 48137) | Length and every click exact |
 
-**Loading** (W0, W8): P7 to P13.
+So risk 1 does not happen for MP3 in either browser. The one fault is
+Chromium dropping the end of an Ogg Vorbis file; W4 decides what to do
+(section 10). Header sniffing (`src/audio/sniff.ts`) gives the
+reference length, rate and channels of all nine files and of
+`drums.mp3`, by its unit test.
+
+**Frames** (W0), on the synthetic track (`?bench`), Intel UHD Graphics,
+at the display's rate (section 5). Each mode is that of
+[performance.md](../spec/performance.md), section 5: play with follow
+off and centred follow 5 s each, zoom 3 s. Times in ms: the graphics
+processor's time, median / 95th percentile / largest, and the frames
+whose wall time went over 16 ms. Our own work on the main thread was
+at most 0.8 ms at the 95th percentile in every run.
+
+| Scale | Length | Layout | On view | Play | Follow | Zoom | Over 16 ms |
+| ---: | ---: | --- | --- | --- | --- | --- | ---: |
+| 1 | 5 min | page | 5 lanes, 305 labels | 0.6 / 0.7 / 1.3 | 0.6 / 0.7 / 1.5 | 0.7 / 1.0 / 1.7 | 0 |
+| 1 | 5 min | dense | 43 lanes, 305 labels | 2.2 / 2.6 / 3.1 | 2.2 / 2.6 / 3.4 | 2.3 / 3.4 / 4.2 | 0 |
+| 1 | 45 min | page | 5 lanes, 326 labels | 0.6 / 1.0 / 1.4 | 0.6 / 1.0 / 1.6 | 0.6 / 1.5 / 2.3 | 0 |
+| 1 | 45 min | dense | 43 lanes, 326 labels | 2.3 / 2.8 / 4.0 | 2.2 / 2.9 / 4.3 | 2.5 / 5.0 / 5.6 | 0 |
+| 2 | 5 min | page | 5 lanes | 3.1 / 3.7 / 4.5 | 3.2 / 4.1 / 5.3 | 3.2 / 4.1 / 4.7 | 0 |
+| 2 | 5 min | dense | 43 lanes | 6.3 / 8.7 / 16.0 | 6.0 / 8.3 / 12.8 | 5.9 / 9.1 / 11.0 | 17, 3, 1 |
+| 2 | 45 min | page | 5 lanes | 3.1 / 3.7 / 4.4 | 3.2 / 4.2 / 4.7 | 3.0 / 4.6 / 5.4 | 0 |
+| 2 | 45 min | dense | 43 lanes | 5.8 / 7.5 / 11.6 | 5.9 / 7.2 / 11.2 | 6.2 / 10.5 / 17.6 | 4, 5, 5 |
+
+- *page*: the lanes at their heights, the page at its top, the costly
+  lanes first (spectrogram 240, piano roll of 30,000 notes 240,
+  sections, four text lanes of three rows, markers of 20,000 events,
+  then 35 lanes of three curves). *dense*: every lane squeezed onto the
+  window without captions, curves 9 pixels high: the worst case the
+  question asks about, more than a page of the specification ever puts
+  on view.
+- At scale 2 in the dense layout a frame misses a refresh of 6.9 ms
+  now and then (wall time 13.9 ms at the 95th percentile); on a 60 Hz
+  display it would not. The cost is fill, not lanes: four times the
+  pixels of scale 1 for the same lanes. Risk 2's fall-back is not
+  needed for any page as laid out.
+- Unlocked (`npm run bench` without `--vsync`), scale 1, 5 min, page:
+  median 0.4 ms between frames, but 12 to 46 frames in 5 s over 16 ms,
+  each a stall of 20 to 130 ms in our GL calls, with the graphics
+  processor at 0.6 / 0.9 / 2.0 ms. Section 5 says why that is not ours.
+- What W0 draws: curves (linear), bands, text labels from the atlas
+  (cut without the ellipsis), marker stems, notes, the spectrogram from
+  tiles and their coarser copies, the navigator's curve, ruler ticks,
+  the playhead. Not yet: steps, wraps and breaks, the waveform, colour
+  strips, the grid, axis text. W2 checks that the numbers hold with
+  them.
+
+**Loading** (W0), in Chromium, the bytes in hand (read from the disk
+by the test), each the first load of a new browser. The XAS file is
+read in the load worker, the audio decoded and hashed at once, the
+samples handed to the derive worker in pieces of 2^20, the waveform
+levels built there, then the spectrogram on nine transform workers.
+
+| | Jonquilla, 4.1 min | Anubis, 3.0 min | `drums`, 14 s | Budget |
+| --- | ---: | ---: | ---: | --- |
+| XAS read, every stream in typed arrays on the main thread (P8 less drawing) | 144 ms | 131 ms | 21 ms | P8 0.3 s |
+| Checksums (P11) | 34 ms | 23 ms | 4 ms | 1 s |
+| Decoding the MP3 | 842 ms | 501 ms | 22 ms | |
+| SHA-256 of the MP3 (`crypto.subtle`) | 22 ms | 15 ms | 2 ms | |
+| Decoded, hashed, waveform levels built (P9; the alignment check not yet) | 1.25 s | 0.76 s | 49 ms | 2 s |
+| To the spectrogram's 8-bit grid (P10) | 3.44 s | 2.52 s | 0.25 s | 4 s |
+| Longest piece handed over on the main thread | 6.8 ms | 4.7 ms | 2.0 ms | A frame |
+
+An earlier run in a browser already warm gave Jonquilla 67, 20, 603,
+17, 818 and 1945 ms on the same rows.
+
+**The transform alone** (P10 less P9: 2 s): five minutes of noise at
+48 kHz, from the samples handed to the derive worker to the 8-bit grid:
+1.94 s the first time, 1.75 s warm, in Chromium. Each of the nine
+groups takes 0.9 to 1.0 s on its worker; the halving of the rate,
+sequential in the derive worker, is the rest. In Node on one thread a
+group takes 0.33 to 0.48 s and the halving 0.5 s
+(`TIMING=1 npm test`). Its accuracy: C8 passes, 99.98% of the strong
+cells within 8 (the Qt viewer has 99.94%), worst 9.
+
+**Memory** (W0, P13 400 MB): the private bytes of every process of the
+browser, before and after a track is loaded, garbage collected, in MiB
+(`--js-flags=--expose-gc`):
+
+| | Before | After | Held by the page |
+| --- | ---: | ---: | ---: |
+| Jonquilla, 4.1 min | 255 MB | 724 MB (+469) | 110 MB: the audio 91, the streams 12, the spectrogram 7 |
+| Anubis, 3.0 min | 246 MB | 617 MB (+371) | 81 MB |
+
+P13 is missed by the browser as a whole: the page holds what it should,
+and the rest is the workers. The derive worker keeps three arrays the
+length of the track (lowest, highest, mono: 143 MB on Jonquilla) and
+the halved signals, the transform workers their magnitudes in floats,
+and `decodeAudioData` its own copy of the file; workers are kept alive
+and not collected by the `gc` of the page. What W4 and W5 change: the
+derive worker builds level 0 per piece and keeps no full-length arrays
+but the mono signal, and lets it go once halved; transform workers
+drop their floats once quantised and the pool ends idle workers.
+Measured again at W8.
+
+**The clock** (P14): not measured. `?clock` plays a click track made in
+the page, with the playhead of section 4.5 drawn over the clicks and a
+square that lights when it crosses one; it needs a person, by eye and
+ear, on a wired output. It also lets the person compare the formula
+with and without `outputLatency` (section 10).
 
 ## 10. State
 
 | Milestone | State | Notes |
 | --- | --- | --- |
-| W0 Measure | Not started | |
+| W0 Measure | Done 2026-12-10; waiting for the owner | Every question has an answer, below and in section 9. Not committed |
 | W1 Reader and model | Not started | |
 | W2 Drawing a file | Not started | |
 | W3 The window | Not started | |
@@ -688,6 +839,54 @@ largest, frames. Against P1 to P5.
 | W7 Export | Not started | Needs `fixtures/export/` for C15 |
 | W8 Performance | Not started | |
 | W9 Finish | Not started | |
+
+**W0, the answers** (the numbers are in section 9):
+
+| Question | Answer |
+| --- | --- |
+| Is a frame fast enough? | Yes, on the built-in graphics, for every page as the specification lays it out, at scale 1 and 2, on 5 and 45 minutes: the graphics processor's 95th percentile at most 4.6 ms, our work under 1 ms, no frame over 16 ms. The worst case of every lane squeezed onto the window misses a 144 Hz refresh now and then at scale 2 (95th percentile 7.2 to 10.5 ms). One context and redrawing from data on the graphics processor are kept; drawing lanes to a texture is not needed |
+| Does the browser decode to the sample? | MP3, WAV and FLAC: yes in Chromium and Firefox, MP3 gapless in both. Ogg Vorbis: yes in Firefox; Chromium places the clicks on their samples but returns 128 samples too few at the end. Safari not tried (no Mac at hand) |
+| Is the transform fast enough? | Yes: 1.75 to 1.94 s for five minutes of noise in nine workers, against the 2 s left of P10. JavaScript, no WASM. C8 passes with 99.98% |
+| Is loading fast enough? | Yes: the XAS file of the reference track in 0.14 s, its checksums in 0.03 s, decoded and hashed with its waveform in 1.25 s, the spectrogram at 3.4 s, all from a cold browser |
+| Is the clock good? | Owed: by eye and ear, on `?clock`, by the owner |
+| How much memory? | Over budget as built: +469 MB for the reference track, against 400 MB, of which the page holds 110 MB. The excess is in the workers and is removable (section 9) |
+
+**W0, what the next milestones take from it:**
+
+- *Measuring frames* (section 5 changed): at the display's rate, with
+  the graphics processor's time from the timer query, headed. Not
+  unlocked, not headless.
+- *Ogg Vorbis in Chromium* (W4): the length check would fail on every
+  Ogg file. The proposal: when the decoded length is short of the
+  length of the header (the last page's granule) by less than one block
+  of Vorbis (2048 samples), pad the end with silence and pass the check,
+  as [audio.md](../spec/audio.md), section 3.2, already does for
+  samples missing after an offset. It changes nothing of the
+  specification if the length check is read as "the length of the
+  audio", but is for the owner to accept, since the check is then made
+  after a correction.
+- *The playhead formula* (W4): the plan subtracts `outputLatency` from
+  the time of `getOutputTimestamp()`, whose `contextTime` the Web
+  Audio standard defines as the time being heard already. One of the
+  two counts the latency twice. `?clock` shows both; P14 decides.
+- *Handing the audio over* (W4): pieces of 2^20 samples took up to
+  12.9 ms on the main thread once (6.8 ms cold, usually under 5). Use
+  pieces of 2^18.
+- *Memory* (W4, W5): see section 9.
+- *The graphics processor*: `powerPreference` is passed to the context
+  but did not move Chrome off the built-in graphics; nothing to do.
+
+**What W0 built**, kept for the milestones that own it:
+`src/xas/` (CRC-32C and a reader of the whole file, W1 finishes it),
+`src/derived/` (levels, FFT, the transform of section 4.8), `src/audio/`
+(header sniffing, the playhead arithmetic), `src/gl/` (context,
+curves, rectangles, labels and their atlas, image tiles, solid
+rectangles, the view), `src/workers/` (load, derive, transform and
+their pool), `src/bench/` (the synthetic track, the bench mode, the
+probes, the clock page), `scripts/bench.mjs` and `scripts/vitest.mjs`,
+and tests: unit (CRC, reader on both fixtures, sniffing of every
+fixture, C8, the playhead arithmetic of C13) and browser (decoding,
+a smoke test of the bench page in Chromium and Firefox).
 
 **Spec changes** since this plan was written:
 

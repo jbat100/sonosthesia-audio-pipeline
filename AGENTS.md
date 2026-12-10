@@ -23,8 +23,9 @@ pipeline does not depend on it. It is called the Qt viewer below.
 
 `viewer/spec/` specifies what a viewer does without reference to a
 language. `viewer/web/` (TypeScript) and `viewer/rust/` (Rust) are two
-viewers planned from it, each with a `PLAN.md`; neither is built, and
-neither may need Python.
+viewers planned from it, each with a `PLAN.md`; neither may need
+Python. The web one has its first milestone (W0, measurements) done and
+nothing of the viewer itself; the Rust one is not started.
 
 ## Branches and state
 
@@ -67,8 +68,9 @@ Run them from the root. On Windows set `PYTHONIOENCODING=utf-8` for
 lacks.
 
 The web and Rust viewers have their own commands, in their plans.
-Neither toolchain (Node.js, Rust) was installed on the owner's machine
-on 2026-12-10: ask before installing one.
+Node.js was installed on the owner's machine for the web viewer on
+2026-12-10, with the owner's leave; Rust is not: ask before installing
+it.
 
 Tests are `unittest`; pytest is not installed. Tests that need a model
 (Beat This!, CLAP, Whisper) skip themselves when the package or the
@@ -99,7 +101,8 @@ calling its callback, and the window with `QT_QPA_PLATFORM=offscreen`.
 | `viewer/python/sonosthesia_audio_viewer/*.py` | What needs no Qt: pairing, the loaded document, page layout, waveform levels, spectrogram, audio engine and clock, reload rules |
 | `viewer/python/sonosthesia_audio_viewer/ui/` | The Qt side: window, transport, navigator, pages, lanes, panels |
 | `viewer/python/tests/fixtures.py` | XAS files for the Qt viewer's tests, made by the pipeline from `pipeline/tests/synth.py` |
-| `viewer/web/`, `viewer/rust/` | The planned viewers: a `PLAN.md`, a README and an ignore file each |
+| `viewer/web/` | The web viewer: `PLAN.md` (its state and measurements), `src/`, `test/`, `scripts/` |
+| `viewer/rust/` | The planned Rust viewer: a `PLAN.md`, a README and an ignore file |
 
 Each toolchain folder has its own ignore file. The one at the root
 covers only what sits at the root (`.venv/`, editor folders, what old

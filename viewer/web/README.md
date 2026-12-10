@@ -1,24 +1,30 @@
 # XAS viewer for the browser
 
-Planned, not built. This folder will hold a viewer of `.xas` files that
+Being built. This folder will hold a viewer of `.xas` files that
 runs in a web browser: TypeScript, WebGL2 for the lanes, Web Audio for
-playback, and nothing to install.
+playback, and nothing to install. Its first milestone, W0, is done: the
+project is set up and the questions that decide the rest are measured
+(PLAN.md, sections 9 and 10). There is no viewer to use yet.
 
 - **What it does** is in [the specification](../spec/README.md), which
   it shares with the other viewers.
 - **How it is to be built**, in what order, and what has been measured
   so far, is in [PLAN.md](PLAN.md). Start there.
 
-Nothing here can be run yet. The commands below are the ones the plan
-sets up in its first milestone:
-
 ```
 npm install
-npm run dev              # the viewer on http://localhost
-npm test                 # conformance tests that need no browser
-npm run test:browser     # those that need one
+npx playwright install chromium firefox   # once, for the tests in a browser
+npm run dev              # on http://localhost: links to the bench and the clock page
+npm test                 # tests that need no browser
+npm run test:browser     # those that need one, in Chromium and Firefox
+npm run check            # types and lint
 npm run build            # a static folder, dist/
+npm run bench -- [audio] [xas] --vsync    # frame, loading and memory measurements
 ```
+
+Pages of W0: `?bench&synthetic=<minutes>[&layout=dense]` draws a
+synthetic track and measures frames, `?clock` plays a click track under
+a playhead to judge synchrony by eye and ear.
 
 Node.js is needed to build and test. A built viewer needs only a
 browser; Chrome or Edge for watching a file as `bake` rewrites it.
